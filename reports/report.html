@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>链路仿真器对比报告 · 整流切换 vs 按类别切换</title>
+<style>
+:root{
+  --bg:#f4f3ee; --card:#fcfcfb; --ink:#0b0b0b; --muted:#5d5c56; --faint:#8b8a82;
+  --grid:#e4e3dc; --axis:#c6c5bd; --border:#e2e1d9;
+  --c-whole:#2a78d6; --c-class:#eb6834;
+  --good:#0ca30c; --critical:#d03b3b; --unknown:#9a998f; --plug:#5b5b56;
+  --badge-class-bg:rgba(235,104,52,.13); --badge-class-ink:#a8431c;
+  --badge-whole-bg:rgba(42,120,214,.12); --badge-whole-ink:#1c5da8;
+  --badge-tie-bg:rgba(120,119,110,.16); --badge-tie-ink:#55544d;
+  --pill-ok-bg:rgba(12,163,12,.12); --pill-ok-ink:#0a7d0a;
+  --pill-fail-bg:rgba(208,59,59,.12); --pill-fail-ink:#b02a2a;
+  --tip-bg:#1a1a19; --tip-ink:#f0efec; --shadow:0 10px 30px rgba(20,20,15,.10);
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --card:#1a1a19; --ink:#f0efec; --muted:#b3b2aa; --faint:#85847c;
+  --grid:#2c2c28; --axis:#46463f; --border:#33332e;
+  --c-whole:#3987e5; --c-class:#d95926;
+  --good:#3fb93f; --critical:#e25555; --unknown:#7d7c74; --plug:#b6b5ad;
+  --badge-class-bg:rgba(217,89,38,.22); --badge-class-ink:#ffb59a;
+  --badge-whole-bg:rgba(57,135,229,.22); --badge-whole-ink:#a9cdf7;
+  --badge-tie-bg:rgba(160,159,150,.20); --badge-tie-ink:#d2d1c8;
+  --pill-ok-bg:rgba(63,185,63,.16); --pill-ok-ink:#8fe08f;
+  --pill-fail-bg:rgba(226,85,85,.16); --pill-fail-ink:#f3a3a3;
+  --shadow:0 10px 30px rgba(0,0,0,.45);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --card:#1a1a19; --ink:#f0efec; --muted:#b3b2aa; --faint:#85847c;
+    --grid:#2c2c28; --axis:#46463f; --border:#33332e;
+    --c-whole:#3987e5; --c-class:#d95926;
+    --good:#3fb93f; --critical:#e25555; --unknown:#7d7c74; --plug:#b6b5ad;
+    --badge-class-bg:rgba(217,89,38,.22); --badge-class-ink:#ffb59a;
+    --badge-whole-bg:rgba(57,135,229,.22); --badge-whole-ink:#a9cdf7;
+    --badge-tie-bg:rgba(160,159,150,.20); --badge-tie-ink:#d2d1c8;
+    --pill-ok-bg:rgba(63,185,63,.16); --pill-ok-ink:#8fe08f;
+    --pill-fail-bg:rgba(226,85,85,.16); --pill-fail-ink:#f3a3a3;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  line-height:1.6; font-size:15px;
+}
+.wrap{max-width:1200px; margin:0 auto; padding:28px 22px 64px}
+header.hero{display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:22px}
+h1{font-size:26px; line-height:1.3; margin:0 0 6px; letter-spacing:.2px}
+.subtitle{color:var(--muted); margin:0; font-size:14px; max-width:760px}
+.meta-line{color:var(--faint); font-size:12.5px; margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+button.theme-btn{
+  border:1px solid var(--border); background:var(--card); color:var(--ink);
+  border-radius:10px; padding:8px 14px; font-size:13px; cursor:pointer; white-space:nowrap;
+}
+button.theme-btn:hover{border-color:var(--axis)}
+section{margin-bottom:34px}
+h2{font-size:19px; margin:0 0 14px; padding-left:11px; border-left:4px solid var(--c-whole)}
+h3{font-size:16px; margin:0 0 4px}
+.muted{color:var(--muted)} .small{font-size:12.5px}
+.kpi-row{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:8px}
+.kpi{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 16px; box-shadow:var(--shadow)}
+.kpi .k-label{font-size:12.5px; color:var(--muted)}
+.kpi .k-value{font-size:26px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums}
+.kpi .k-note{font-size:12px; color:var(--faint); margin-top:2px}
+.grid-charts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px 18px 12px; box-shadow:var(--shadow)}
+.chart-card h3{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+.chart-card .chart-note{font-size:12.5px; color:var(--muted); margin:2px 0 8px}
+.legend{display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:12.5px; color:var(--muted); margin:6px 0 10px}
+.legend .item{display:inline-flex; align-items:center; gap:6px}
+.swatch{width:14px; height:14px; border-radius:4px; display:inline-block; border:1px solid rgba(128,128,128,.25)}
+.swatch.line{height:0; border-top:3px dashed; border-radius:0; width:22px}
+.chart-svg{width:100%; height:auto; display:block}
+.svg-surface{fill:var(--card)}
+.grid-line{stroke:var(--grid); stroke-width:1}
+.axis-line{stroke:var(--axis); stroke-width:1.2}
+.axis-line.minor{stroke:var(--grid); stroke-width:1}
+.vgrid{stroke:var(--grid); stroke-width:1; stroke-dasharray:2 4}
+.tick-label{fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums}
+.axis-unit{fill:var(--faint); font-size:11px}
+.x-label{fill:var(--ink); font-size:13.5px; font-weight:600}
+.x-id{fill:var(--faint); font-size:10.5px; font-family:ui-monospace,Menlo,Consolas,monospace}
+.bar{cursor:pointer; transition:opacity .12s ease}
+.bar:hover{opacity:.82}
+.bar-whole{fill:var(--c-whole)} .bar-class{fill:var(--c-class)}
+.whisker{stroke:var(--muted); stroke-width:1.3; fill:none}
+.value-label{fill:var(--ink); font-size:11.5px; font-weight:600; font-variant-numeric:tabular-nums}
+.value-label-in{fill:#fff}
+.lane-label{fill:var(--ink); font-size:12.5px; font-weight:600}
+.lane-bg{fill:var(--grid); opacity:.55}
+.h-available{fill:var(--good); opacity:.82}
+.h-unavailable{fill:var(--critical); opacity:.80}
+.h-unknown{fill:var(--unknown); opacity:.55}
+.plug-mark{fill:var(--plug); stroke:var(--card); stroke-width:1.4; cursor:pointer}
+.job-mark{fill:var(--muted); cursor:pointer}
+.ev-hit{stroke:transparent; stroke-width:12; cursor:pointer}
+.ev-line{stroke-width:1.6; stroke-dasharray:4 3}
+.ev-whole{stroke:var(--c-whole)} .ev-class{stroke:var(--c-class)}
+.ev-dot{stroke:var(--card); stroke-width:2}
+.ev-dot.mk-whole{fill:var(--c-whole)} .ev-dot.mk-class{fill:var(--c-class)}
+.timeline-block{margin:10px 0 6px}
+.panel-caption{font-size:13px; color:var(--muted); margin:10px 0 2px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.dot.whole{background:var(--c-whole)} .dot.class{background:var(--c-class)}
+.table-wrap{overflow-x:auto; margin:10px 0}
+table.data-table{border-collapse:collapse; width:100%; font-size:13px; min-width:560px}
+.data-table th,.data-table td{padding:8px 10px; border-bottom:1px solid var(--grid); text-align:left; vertical-align:top}
+.data-table th{color:var(--muted); font-weight:600; font-size:12px; white-space:nowrap; background:transparent}
+.data-table td.num,.data-table th.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+.data-table tbody tr:hover{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+.badge{display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap}
+.badge-class{background:var(--badge-class-bg); color:var(--badge-class-ink)}
+.badge-whole{background:var(--badge-whole-bg); color:var(--badge-whole-ink)}
+.badge-tie{background:var(--badge-tie-bg); color:var(--badge-tie-ink)}
+.pill{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap}
+.pill-ok{background:var(--pill-ok-bg); color:var(--pill-ok-ink)}
+.pill-fail{background:var(--pill-fail-bg); color:var(--pill-fail-ink)}
+.gate-pill{display:inline-block; padding:1px 8px; border-radius:6px; font-size:11.5px; background:var(--pill-ok-bg); color:var(--pill-ok-ink)}
+.check-row{display:grid; grid-template-columns:150px 1fr; gap:12px; padding:11px 0; border-bottom:1px solid var(--grid)}
+.check-row:last-child{border-bottom:none}
+.check-name{font-weight:600; font-size:13.5px; display:flex; gap:8px; align-items:flex-start}
+.check-detail{color:var(--muted); font-size:12.5px; white-space:pre-wrap}
+details.event-details{margin:6px 0 4px}
+details.event-details summary{cursor:pointer; font-size:12.5px; color:var(--muted); padding:4px 0}
+details.seed-details summary{cursor:pointer; font-size:13.5px; font-weight:600; padding:10px 0}
+.conclusion-list{margin:0; padding-left:20px}
+.conclusion-list li{margin:7px 0}
+.evidence-chips{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0}
+.chip{border:1px solid var(--border); background:var(--card); border-radius:999px; padding:4px 12px; font-size:12.5px; color:var(--muted)}
+.chip b{color:var(--ink); font-variant-numeric:tabular-nums}
+footer{color:var(--faint); font-size:12.5px; border-top:1px solid var(--border); padding-top:18px; margin-top:30px}
+#tooltip{
+  position:fixed; z-index:99; display:none; max-width:340px; pointer-events:none;
+  background:var(--tip-bg); color:var(--tip-ink); font-size:12px; line-height:1.55;
+  padding:9px 12px; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.28);
+  white-space:pre-line; border:1px solid rgba(255,255,255,.08);
+}
+@media (max-width:900px){
+  .grid-charts{grid-template-columns:1fr}
+  .kpi-row{grid-template-columns:repeat(2,1fr)}
+  .check-row{grid-template-columns:1fr; gap:4px}
+}
+@media print{
+  .theme-btn,#tooltip{display:none!important}
+  body{background:#fff} .card,.kpi{box-shadow:none; break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>本机双链路链路仿真器 · 切换策略对比报告</h1>
+      <p class="subtitle">移动节点同时接入有线与无线，两条链路的上行 / 下行质量独立变化；
+      控制报文保序 + 路径保留，大块跨链路拆分；切换前以双向探测确认可用性。
+      对比 <b>整流切换（whole）</b> 与 <b>按类别切换（class）</b> 在来回插拔、单向失联、质量波动三类场景下的丢包与等待。</p>
+      <div class="meta-line">生成时间 2026-12-02 09:52:44 ｜ 仅本机运行 · Python 标准库 · 无网络依赖 ｜ 种子 20261202, 101, 202, 303, 404, 505, 606, 707 ｜ 共 48 次仿真</div>
+    </div>
+    <button id="theme-toggle" class="theme-btn" type="button">🌙 深色模式</button>
+  </header>
+
+  <section>
+    <div class="kpi-row"><div class='kpi'><div class='k-label'>仿真场景</div><div class='k-value'>3</div><div class='k-note'>来回插拔 / 单向失联 / 质量波动</div></div><div class='kpi'><div class='k-label'>对比策略</div><div class='k-value'>2</div><div class='k-note'>整流切换 whole · 按类别切换 class</div></div><div class='kpi'><div class='k-label'>多种子运行</div><div class='k-value'>48</div><div class='k-note'>种子 8 个，全部确定性可复现</div></div><div class='kpi'><div class='k-label'>需求核验</div><div class='k-value'>8/8</div><div class='k-note'>保序 · 门控 · 保留路径 · 跨链路拆分</div></div></div>
+  </section>
+
+  <section>
+    <h2>结论摘要</h2>
+    <div class="card"><ul class="conclusion-list"><li>6 项核心指标 × 3 场景共 18 组对比：<b class='badge-class' style='padding:1px 8px;border-radius:999px'>按类别占优 10</b> <b class='badge-whole' style='padding:1px 8px;border-radius:999px'>整流占优 7</b> <b class='badge-tie' style='padding:1px 8px;border-radius:999px'>持平 1</b>。</li><li><b>来回插拔</b>：丢包事件均值 525 → 544；控制确认 p95 69.5ms → 63.2ms；大块重组 p95 2,544.0ms → 2,682.8ms。</li><li><b>单向失联</b>：丢包事件均值 4 → 5；控制确认 p95 10.0ms → 10.0ms；大块重组 p95 1,553.5ms → 1,580.5ms。</li><li><b>质量波动</b>：丢包事件均值 2,389 → 38；控制确认 p95 146.8ms → 18.0ms；大块重组 p95 4,563.7ms → 1,774.2ms。</li><li>硬故障（插拔 / 单向失联）窗口内两种策略都只使用通过双向确认的幸存链路，结果接近且最终零丢失；持续质量错相波动下，按类别策略的跨链路条带化与质量选路带来数量级的丢包 / 尾部等待改善。</li></ul></div>
+    <div class='evidence-chips'><span class='chip'>整流切换：无线上行单断窗可用占比 <b>0%</b>（124 采样）｜有线下行单断窗 <b>0%</b></span><span class='chip'>按类别切换：无线上行单断窗可用占比 <b>0%</b>（124 采样）｜有线下行单断窗 <b>0%</b></span></div>
+  </section>
+
+  <section>
+    <h2>核心指标对比（多种子均值 ± 标准差）</h2>
+    <div class='grid-charts'><div class='card chart-card'><h3>丢包事件总数 <span class='small muted'>（均值 ± 标准差，8 种子）</span></h3><p class='chart-note'>链路丢包 + 队列尾丢的发送尝试次数（含被重传恢复的损失），越低越好</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--c-whole)'></span>整流切换 whole</span><span class='item'><span class='swatch' style='background:var(--c-class)'></span>按类别切换 class</span><span class='item muted'>柱顶数字为均值；竖线为 ±1 标准差；悬停查看各种子范围</span></div><svg id="chart-loss_events" class="chart-svg" viewBox="0 0 720 408" role="img" aria-label="丢包事件总数分组柱状图">
+<rect x="0" y="0" width="720" height="408" class="svg-surface"/>
+<line x1="64" y1="342.00" x2="702" y2="342.00" class="grid-line"/>
+<text x="55" y="346.00" text-anchor="end" class="tick-label">0</text>
+<line x1="64" y1="290.67" x2="702" y2="290.67" class="grid-line"/>
+<text x="55" y="294.67" text-anchor="end" class="tick-label">500</text>
+<line x1="64" y1="239.33" x2="702" y2="239.33" class="grid-line"/>
+<text x="55" y="243.33" text-anchor="end" class="tick-label">1k</text>
+<line x1="64" y1="188.00" x2="702" y2="188.00" class="grid-line"/>
+<text x="55" y="192.00" text-anchor="end" class="tick-label">1.5k</text>
+<line x1="64" y1="136.67" x2="702" y2="136.67" class="grid-line"/>
+<text x="55" y="140.67" text-anchor="end" class="tick-label">2k</text>
+<line x1="64" y1="85.33" x2="702" y2="85.33" class="grid-line"/>
+<text x="55" y="89.33" text-anchor="end" class="tick-label">2.5k</text>
+<line x1="64" y1="34.00" x2="702" y2="34.00" class="grid-line"/>
+<text x="55" y="38.00" text-anchor="end" class="tick-label">3k</text>
+<line x1="64" y1="342" x2="702" y2="342" class="axis-line"/>
+<text x="16" y="22" class="axis-unit">次</text>
+<path d="M 119.33 342.00 L 119.33 292.11 Q 119.33 288.11 123.33 288.11 L 161.33 288.11 Q 165.33 288.11 165.33 292.11 L 165.33 342.00 Z" class="bar bar-whole" data-tip="来回插拔 · 整流切换
+丢包事件总数：均值 525 次
+标准差 ±12；各种子范围 512–545（n=8）" tabindex="0" aria-label="来回插拔 · 整流切换，丢包事件总数：均值 525 次，标准差 ±12；各种子范围 512–545（n=8）"/>
+<line x1="142.33" y1="286.87" x2="142.33" y2="289.36" class="whisker"/><line x1="137.33" y1="286.87" x2="147.33" y2="286.87" class="whisker"/><line x1="137.33" y1="289.36" x2="147.33" y2="289.36" class="whisker"/>
+<text x="142.33" y="278.87" text-anchor="middle" class="value-label">525</text>
+<path d="M 175.33 342.00 L 175.33 290.12 Q 175.33 286.12 179.33 286.12 L 217.33 286.12 Q 221.33 286.12 221.33 290.12 L 221.33 342.00 Z" class="bar bar-class" data-tip="来回插拔 · 按类别切换
+丢包事件总数：均值 544 次
+标准差 ±22；各种子范围 517–573（n=8）" tabindex="0" aria-label="来回插拔 · 按类别切换，丢包事件总数：均值 544 次，标准差 ±22；各种子范围 517–573（n=8）"/>
+<line x1="198.33" y1="283.90" x2="198.33" y2="288.35" class="whisker"/><line x1="193.33" y1="283.90" x2="203.33" y2="283.90" class="whisker"/><line x1="193.33" y1="288.35" x2="203.33" y2="288.35" class="whisker"/>
+<text x="198.33" y="275.90" text-anchor="middle" class="value-label">544</text>
+<text x="170.33" y="366" text-anchor="middle" class="x-label">来回插拔</text>
+<text x="170.33" y="384" text-anchor="middle" class="x-id">plug_unplug</text>
+<path d="M 332.00 342.00 L 332.00 341.62 L 378.00 341.62 L 378.00 342.00 Z" class="bar bar-whole" data-tip="单向失联 · 整流切换
+丢包事件总数：均值 4 次
+标准差 ±2；各种子范围 1–7（n=8）" tabindex="0" aria-label="单向失联 · 整流切换，丢包事件总数：均值 4 次，标准差 ±2；各种子范围 1–7（n=8）"/>
+<line x1="355.00" y1="341.43" x2="355.00" y2="341.80" class="whisker"/><line x1="350.00" y1="341.43" x2="360.00" y2="341.43" class="whisker"/><line x1="350.00" y1="341.80" x2="360.00" y2="341.80" class="whisker"/>
+<text x="355.00" y="333.43" text-anchor="middle" class="value-label">4</text>
+<path d="M 388.00 342.00 L 388.00 341.50 L 434.00 341.50 L 434.00 342.00 Z" class="bar bar-class" data-tip="单向失联 · 按类别切换
+丢包事件总数：均值 5 次
+标准差 ±2；各种子范围 3–8（n=8）" tabindex="0" aria-label="单向失联 · 按类别切换，丢包事件总数：均值 5 次，标准差 ±2；各种子范围 3–8（n=8）"/>
+<line x1="411.00" y1="341.30" x2="411.00" y2="341.70" class="whisker"/><line x1="406.00" y1="341.30" x2="416.00" y2="341.30" class="whisker"/><line x1="406.00" y1="341.70" x2="416.00" y2="341.70" class="whisker"/>
+<text x="411.00" y="333.30" text-anchor="middle" class="value-label">5</text>
+<text x="383.00" y="366" text-anchor="middle" class="x-label">单向失联</text>
+<text x="383.00" y="384" text-anchor="middle" class="x-id">one_way_outage</text>
+<path d="M 544.67 342.00 L 544.67 100.74 Q 544.67 96.74 548.67 96.74 L 586.67 96.74 Q 590.67 96.74 590.67 100.74 L 590.67 342.00 Z" class="bar bar-whole" data-tip="质量波动 · 整流切换
+丢包事件总数：均值 2,389 次
+标准差 ±112；各种子范围 2,200–2,504（n=8）" tabindex="0" aria-label="质量波动 · 整流切换，丢包事件总数：均值 2,389 次，标准差 ±112；各种子范围 2,200–2,504（n=8）"/>
+<line x1="567.67" y1="85.25" x2="567.67" y2="108.24" class="whisker"/><line x1="562.67" y1="85.25" x2="572.67" y2="85.25" class="whisker"/><line x1="562.67" y1="108.24" x2="572.67" y2="108.24" class="whisker"/>
+<text x="567.67" y="77.25" text-anchor="middle" class="value-label">2,389</text>
+<path d="M 600.67 342.00 L 600.67 338.07 L 646.67 338.07 L 646.67 342.00 Z" class="bar bar-class" data-tip="质量波动 · 按类别切换
+丢包事件总数：均值 38 次
+标准差 ±6；各种子范围 30–49（n=8）" tabindex="0" aria-label="质量波动 · 按类别切换，丢包事件总数：均值 38 次，标准差 ±6；各种子范围 30–49（n=8）"/>
+<line x1="623.67" y1="337.46" x2="623.67" y2="338.69" class="whisker"/><line x1="618.67" y1="337.46" x2="628.67" y2="337.46" class="whisker"/><line x1="618.67" y1="338.69" x2="628.67" y2="338.69" class="whisker"/>
+<text x="623.67" y="329.46" text-anchor="middle" class="value-label">38</text>
+<text x="595.67" y="366" text-anchor="middle" class="x-label">质量波动</text>
+<text x="595.67" y="384" text-anchor="middle" class="x-id">quality_waves</text>
+</svg></div><div class='card chart-card'><h3>控制报文确认等待 p95 <span class='small muted'>（均值 ± 标准差，8 种子）</span></h3><p class='chart-note'>控制报文产生 → 发送方收到覆盖该序号的累计确认；图中为各种子 p95 的均值</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--c-whole)'></span>整流切换 whole</span><span class='item'><span class='swatch' style='background:var(--c-class)'></span>按类别切换 class</span><span class='item muted'>柱顶数字为均值；竖线为 ±1 标准差；悬停查看各种子范围</span></div><svg id="chart-ctrl_wait_ack_p95_ms" class="chart-svg" viewBox="0 0 720 408" role="img" aria-label="控制报文确认等待 p95分组柱状图">
+<rect x="0" y="0" width="720" height="408" class="svg-surface"/>
+<line x1="64" y1="342.00" x2="702" y2="342.00" class="grid-line"/>
+<text x="55" y="346.00" text-anchor="end" class="tick-label">0</text>
+<line x1="64" y1="265.00" x2="702" y2="265.00" class="grid-line"/>
+<text x="55" y="269.00" text-anchor="end" class="tick-label">50</text>
+<line x1="64" y1="188.00" x2="702" y2="188.00" class="grid-line"/>
+<text x="55" y="192.00" text-anchor="end" class="tick-label">100</text>
+<line x1="64" y1="111.00" x2="702" y2="111.00" class="grid-line"/>
+<text x="55" y="115.00" text-anchor="end" class="tick-label">150</text>
+<line x1="64" y1="34.00" x2="702" y2="34.00" class="grid-line"/>
+<text x="55" y="38.00" text-anchor="end" class="tick-label">200</text>
+<line x1="64" y1="342" x2="702" y2="342" class="axis-line"/>
+<text x="16" y="22" class="axis-unit">ms</text>
+<path d="M 119.33 342.00 L 119.33 238.93 Q 119.33 234.93 123.33 234.93 L 161.33 234.93 Q 165.33 234.93 165.33 238.93 L 165.33 342.00 Z" class="bar bar-whole" data-tip="来回插拔 · 整流切换
+控制报文确认等待 p95：均值 69.5 ms
+标准差 ±5.9；各种子范围 60.3–78.1（n=8）" tabindex="0" aria-label="来回插拔 · 整流切换，控制报文确认等待 p95：均值 69.5 ms，标准差 ±5.9；各种子范围 60.3–78.1（n=8）"/>
+<line x1="142.33" y1="225.88" x2="142.33" y2="243.97" class="whisker"/><line x1="137.33" y1="225.88" x2="147.33" y2="225.88" class="whisker"/><line x1="137.33" y1="243.97" x2="147.33" y2="243.97" class="whisker"/>
+<text x="142.33" y="217.88" text-anchor="middle" class="value-label">69.5</text>
+<path d="M 175.33 342.00 L 175.33 248.73 Q 175.33 244.73 179.33 244.73 L 217.33 244.73 Q 221.33 244.73 221.33 248.73 L 221.33 342.00 Z" class="bar bar-class" data-tip="来回插拔 · 按类别切换
+控制报文确认等待 p95：均值 63.2 ms
+标准差 ±15.8；各种子范围 36.1–73.0（n=8）" tabindex="0" aria-label="来回插拔 · 按类别切换，控制报文确认等待 p95：均值 63.2 ms，标准差 ±15.8；各种子范围 36.1–73.0（n=8）"/>
+<line x1="198.33" y1="220.44" x2="198.33" y2="269.02" class="whisker"/><line x1="193.33" y1="220.44" x2="203.33" y2="220.44" class="whisker"/><line x1="193.33" y1="269.02" x2="203.33" y2="269.02" class="whisker"/>
+<text x="198.33" y="212.44" text-anchor="middle" class="value-label">63.2</text>
+<text x="170.33" y="366" text-anchor="middle" class="x-label">来回插拔</text>
+<text x="170.33" y="384" text-anchor="middle" class="x-id">plug_unplug</text>
+<path d="M 332.00 342.00 L 332.00 330.57 Q 332.00 326.57 336.00 326.57 L 374.00 326.57 Q 378.00 326.57 378.00 330.57 L 378.00 342.00 Z" class="bar bar-whole" data-tip="单向失联 · 整流切换
+控制报文确认等待 p95：均值 10.0 ms
+标准差 ±0.0；各种子范围 10.0–10.0（n=8）" tabindex="0" aria-label="单向失联 · 整流切换，控制报文确认等待 p95：均值 10.0 ms，标准差 ±0.0；各种子范围 10.0–10.0（n=8）"/>
+<text x="355.00" y="318.57" text-anchor="middle" class="value-label">10.0</text>
+<path d="M 388.00 342.00 L 388.00 330.57 Q 388.00 326.57 392.00 326.57 L 430.00 326.57 Q 434.00 326.57 434.00 330.57 L 434.00 342.00 Z" class="bar bar-class" data-tip="单向失联 · 按类别切换
+控制报文确认等待 p95：均值 10.0 ms
+标准差 ±0.0；各种子范围 10.0–10.0（n=8）" tabindex="0" aria-label="单向失联 · 按类别切换，控制报文确认等待 p95：均值 10.0 ms，标准差 ±0.0；各种子范围 10.0–10.0（n=8）"/>
+<text x="411.00" y="318.57" text-anchor="middle" class="value-label">10.0</text>
+<text x="383.00" y="366" text-anchor="middle" class="x-label">单向失联</text>
+<text x="383.00" y="384" text-anchor="middle" class="x-id">one_way_outage</text>
+<path d="M 544.67 342.00 L 544.67 119.87 Q 544.67 115.87 548.67 115.87 L 586.67 115.87 Q 590.67 115.87 590.67 119.87 L 590.67 342.00 Z" class="bar bar-whole" data-tip="质量波动 · 整流切换
+控制报文确认等待 p95：均值 146.8 ms
+标准差 ±10.9；各种子范围 138.1–173.3（n=8）" tabindex="0" aria-label="质量波动 · 整流切换，控制报文确认等待 p95：均值 146.8 ms，标准差 ±10.9；各种子范围 138.1–173.3（n=8）"/>
+<line x1="567.67" y1="99.07" x2="567.67" y2="132.68" class="whisker"/><line x1="562.67" y1="99.07" x2="572.67" y2="99.07" class="whisker"/><line x1="562.67" y1="132.68" x2="572.67" y2="132.68" class="whisker"/>
+<text x="567.67" y="91.07" text-anchor="middle" class="value-label">146.8</text>
+<path d="M 600.67 342.00 L 600.67 318.24 Q 600.67 314.24 604.67 314.24 L 642.67 314.24 Q 646.67 314.24 646.67 318.24 L 646.67 342.00 Z" class="bar bar-class" data-tip="质量波动 · 按类别切换
+控制报文确认等待 p95：均值 18.0 ms
+标准差 ±0.0；各种子范围 18.0–18.0（n=8）" tabindex="0" aria-label="质量波动 · 按类别切换，控制报文确认等待 p95：均值 18.0 ms，标准差 ±0.0；各种子范围 18.0–18.0（n=8）"/>
+<text x="623.67" y="306.24" text-anchor="middle" class="value-label">18.0</text>
+<text x="595.67" y="366" text-anchor="middle" class="x-label">质量波动</text>
+<text x="595.67" y="384" text-anchor="middle" class="x-id">quality_waves</text>
+</svg></div><div class='card chart-card'><h3>大块作业重组完成等待 p95 <span class='small muted'>（均值 ± 标准差，8 种子）</span></h3><p class='chart-note'>大块作业到达 → 接收端收齐全部分块并重组；图中为各种子 p95 的均值</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--c-whole)'></span>整流切换 whole</span><span class='item'><span class='swatch' style='background:var(--c-class)'></span>按类别切换 class</span><span class='item muted'>柱顶数字为均值；竖线为 ±1 标准差；悬停查看各种子范围</span></div><svg id="chart-job_wait_p95_ms" class="chart-svg" viewBox="0 0 720 408" role="img" aria-label="大块作业重组完成等待 p95分组柱状图">
+<rect x="0" y="0" width="720" height="408" class="svg-surface"/>
+<line x1="64" y1="342.00" x2="702" y2="342.00" class="grid-line"/>
+<text x="55" y="346.00" text-anchor="end" class="tick-label">0k</text>
+<line x1="64" y1="298.00" x2="702" y2="298.00" class="grid-line"/>
+<text x="55" y="302.00" text-anchor="end" class="tick-label">1k</text>
+<line x1="64" y1="254.00" x2="702" y2="254.00" class="grid-line"/>
+<text x="55" y="258.00" text-anchor="end" class="tick-label">2k</text>
+<line x1="64" y1="210.00" x2="702" y2="210.00" class="grid-line"/>
+<text x="55" y="214.00" text-anchor="end" class="tick-label">3k</text>
+<line x1="64" y1="166.00" x2="702" y2="166.00" class="grid-line"/>
+<text x="55" y="170.00" text-anchor="end" class="tick-label">4k</text>
+<line x1="64" y1="122.00" x2="702" y2="122.00" class="grid-line"/>
+<text x="55" y="126.00" text-anchor="end" class="tick-label">5k</text>
+<line x1="64" y1="78.00" x2="702" y2="78.00" class="grid-line"/>
+<text x="55" y="82.00" text-anchor="end" class="tick-label">6k</text>
+<line x1="64" y1="34.00" x2="702" y2="34.00" class="grid-line"/>
+<text x="55" y="38.00" text-anchor="end" class="tick-label">7k</text>
+<line x1="64" y1="342" x2="702" y2="342" class="axis-line"/>
+<text x="16" y="22" class="axis-unit">ms</text>
+<path d="M 119.33 342.00 L 119.33 234.06 Q 119.33 230.06 123.33 230.06 L 161.33 230.06 Q 165.33 230.06 165.33 234.06 L 165.33 342.00 Z" class="bar bar-whole" data-tip="来回插拔 · 整流切换
+大块作业重组完成等待 p95：均值 2,544.0 ms
+标准差 ±254.7；各种子范围 2,349.5–3,149.0（n=8）" tabindex="0" aria-label="来回插拔 · 整流切换，大块作业重组完成等待 p95：均值 2,544.0 ms，标准差 ±254.7；各种子范围 2,349.5–3,149.0（n=8）"/>
+<line x1="142.33" y1="218.85" x2="142.33" y2="241.27" class="whisker"/><line x1="137.33" y1="218.85" x2="147.33" y2="218.85" class="whisker"/><line x1="137.33" y1="241.27" x2="147.33" y2="241.27" class="whisker"/>
+<text x="142.33" y="210.85" text-anchor="middle" class="value-label">2,544.0</text>
+<path d="M 175.33 342.00 L 175.33 227.96 Q 175.33 223.96 179.33 223.96 L 217.33 223.96 Q 221.33 223.96 221.33 227.96 L 221.33 342.00 Z" class="bar bar-class" data-tip="来回插拔 · 按类别切换
+大块作业重组完成等待 p95：均值 2,682.8 ms
+标准差 ±350.7；各种子范围 2,403.0–3,347.7（n=8）" tabindex="0" aria-label="来回插拔 · 按类别切换，大块作业重组完成等待 p95：均值 2,682.8 ms，标准差 ±350.7；各种子范围 2,403.0–3,347.7（n=8）"/>
+<line x1="198.33" y1="208.52" x2="198.33" y2="239.39" class="whisker"/><line x1="193.33" y1="208.52" x2="203.33" y2="208.52" class="whisker"/><line x1="193.33" y1="239.39" x2="203.33" y2="239.39" class="whisker"/>
+<text x="198.33" y="200.52" text-anchor="middle" class="value-label">2,682.8</text>
+<text x="170.33" y="366" text-anchor="middle" class="x-label">来回插拔</text>
+<text x="170.33" y="384" text-anchor="middle" class="x-id">plug_unplug</text>
+<path d="M 332.00 342.00 L 332.00 277.65 Q 332.00 273.65 336.00 273.65 L 374.00 273.65 Q 378.00 273.65 378.00 277.65 L 378.00 342.00 Z" class="bar bar-whole" data-tip="单向失联 · 整流切换
+大块作业重组完成等待 p95：均值 1,553.5 ms
+标准差 ±0.0；各种子范围 1,553.5–1,553.5（n=8）" tabindex="0" aria-label="单向失联 · 整流切换，大块作业重组完成等待 p95：均值 1,553.5 ms，标准差 ±0.0；各种子范围 1,553.5–1,553.5（n=8）"/>
+<text x="355.00" y="265.65" text-anchor="middle" class="value-label">1,553.5</text>
+<path d="M 388.00 342.00 L 388.00 276.46 Q 388.00 272.46 392.00 272.46 L 430.00 272.46 Q 434.00 272.46 434.00 276.46 L 434.00 342.00 Z" class="bar bar-class" data-tip="单向失联 · 按类别切换
+大块作业重组完成等待 p95：均值 1,580.5 ms
+标准差 ±44.3；各种子范围 1,553.5–1,655.7（n=8）" tabindex="0" aria-label="单向失联 · 按类别切换，大块作业重组完成等待 p95：均值 1,580.5 ms，标准差 ±44.3；各种子范围 1,553.5–1,655.7（n=8）"/>
+<line x1="411.00" y1="270.51" x2="411.00" y2="274.41" class="whisker"/><line x1="406.00" y1="270.51" x2="416.00" y2="270.51" class="whisker"/><line x1="406.00" y1="274.41" x2="416.00" y2="274.41" class="whisker"/>
+<text x="411.00" y="262.51" text-anchor="middle" class="value-label">1,580.5</text>
+<text x="383.00" y="366" text-anchor="middle" class="x-label">单向失联</text>
+<text x="383.00" y="384" text-anchor="middle" class="x-id">one_way_outage</text>
+<path d="M 544.67 342.00 L 544.67 145.20 Q 544.67 141.20 548.67 141.20 L 586.67 141.20 Q 590.67 141.20 590.67 145.20 L 590.67 342.00 Z" class="bar bar-whole" data-tip="质量波动 · 整流切换
+大块作业重组完成等待 p95：均值 4,563.7 ms
+标准差 ±933.5；各种子范围 3,618.9–5,663.4（n=8）" tabindex="0" aria-label="质量波动 · 整流切换，大块作业重组完成等待 p95：均值 4,563.7 ms，标准差 ±933.5；各种子范围 3,618.9–5,663.4（n=8）"/>
+<line x1="567.67" y1="100.12" x2="567.67" y2="182.27" class="whisker"/><line x1="562.67" y1="100.12" x2="572.67" y2="100.12" class="whisker"/><line x1="562.67" y1="182.27" x2="572.67" y2="182.27" class="whisker"/>
+<text x="567.67" y="92.12" text-anchor="middle" class="value-label">4,563.7</text>
+<path d="M 600.67 342.00 L 600.67 267.94 Q 600.67 263.94 604.67 263.94 L 642.67 263.94 Q 646.67 263.94 646.67 267.94 L 646.67 342.00 Z" class="bar bar-class" data-tip="质量波动 · 按类别切换
+大块作业重组完成等待 p95：均值 1,774.2 ms
+标准差 ±70.6；各种子范围 1,721.1–1,939.1（n=8）" tabindex="0" aria-label="质量波动 · 按类别切换，大块作业重组完成等待 p95：均值 1,774.2 ms，标准差 ±70.6；各种子范围 1,721.1–1,939.1（n=8）"/>
+<line x1="623.67" y1="260.83" x2="623.67" y2="267.04" class="whisker"/><line x1="618.67" y1="260.83" x2="628.67" y2="260.83" class="whisker"/><line x1="618.67" y1="267.04" x2="628.67" y2="267.04" class="whisker"/>
+<text x="623.67" y="252.83" text-anchor="middle" class="value-label">1,774.2</text>
+<text x="595.67" y="366" text-anchor="middle" class="x-label">质量波动</text>
+<text x="595.67" y="384" text-anchor="middle" class="x-id">quality_waves</text>
+</svg></div><div class='card chart-card'><h3>数据块重传次数 <span class='small muted'>（均值 ± 标准差，8 种子）</span></h3><p class='chart-note'>分块因链路丢失 / 队列丢弃 / 确认超时触发的重传总量，反映链路代价</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--c-whole)'></span>整流切换 whole</span><span class='item'><span class='swatch' style='background:var(--c-class)'></span>按类别切换 class</span><span class='item muted'>柱顶数字为均值；竖线为 ±1 标准差；悬停查看各种子范围</span></div><svg id="chart-chunk_retransmissions" class="chart-svg" viewBox="0 0 720 408" role="img" aria-label="数据块重传次数分组柱状图">
+<rect x="0" y="0" width="720" height="408" class="svg-surface"/>
+<line x1="64" y1="342.00" x2="702" y2="342.00" class="grid-line"/>
+<text x="55" y="346.00" text-anchor="end" class="tick-label">0</text>
+<line x1="64" y1="290.67" x2="702" y2="290.67" class="grid-line"/>
+<text x="55" y="294.67" text-anchor="end" class="tick-label">500</text>
+<line x1="64" y1="239.33" x2="702" y2="239.33" class="grid-line"/>
+<text x="55" y="243.33" text-anchor="end" class="tick-label">1k</text>
+<line x1="64" y1="188.00" x2="702" y2="188.00" class="grid-line"/>
+<text x="55" y="192.00" text-anchor="end" class="tick-label">1.5k</text>
+<line x1="64" y1="136.67" x2="702" y2="136.67" class="grid-line"/>
+<text x="55" y="140.67" text-anchor="end" class="tick-label">2k</text>
+<line x1="64" y1="85.33" x2="702" y2="85.33" class="grid-line"/>
+<text x="55" y="89.33" text-anchor="end" class="tick-label">2.5k</text>
+<line x1="64" y1="34.00" x2="702" y2="34.00" class="grid-line"/>
+<text x="55" y="38.00" text-anchor="end" class="tick-label">3k</text>
+<line x1="64" y1="342" x2="702" y2="342" class="axis-line"/>
+<text x="16" y="22" class="axis-unit">次</text>
+<path d="M 119.33 342.00 L 119.33 288.88 Q 119.33 284.88 123.33 284.88 L 161.33 284.88 Q 165.33 284.88 165.33 288.88 L 165.33 342.00 Z" class="bar bar-whole" data-tip="来回插拔 · 整流切换
+数据块重传次数：均值 556 次
+标准差 ±17；各种子范围 535–585（n=8）" tabindex="0" aria-label="来回插拔 · 整流切换，数据块重传次数：均值 556 次，标准差 ±17；各种子范围 535–585（n=8）"/>
+<line x1="142.33" y1="283.17" x2="142.33" y2="286.58" class="whisker"/><line x1="137.33" y1="283.17" x2="147.33" y2="283.17" class="whisker"/><line x1="137.33" y1="286.58" x2="147.33" y2="286.58" class="whisker"/>
+<text x="142.33" y="275.17" text-anchor="middle" class="value-label">556</text>
+<path d="M 175.33 342.00 L 175.33 286.25 Q 175.33 282.25 179.33 282.25 L 217.33 282.25 Q 221.33 282.25 221.33 286.25 L 221.33 342.00 Z" class="bar bar-class" data-tip="来回插拔 · 按类别切换
+数据块重传次数：均值 582 次
+标准差 ±29；各种子范围 549–624（n=8）" tabindex="0" aria-label="来回插拔 · 按类别切换，数据块重传次数：均值 582 次，标准差 ±29；各种子范围 549–624（n=8）"/>
+<line x1="198.33" y1="279.26" x2="198.33" y2="285.24" class="whisker"/><line x1="193.33" y1="279.26" x2="203.33" y2="279.26" class="whisker"/><line x1="193.33" y1="285.24" x2="203.33" y2="285.24" class="whisker"/>
+<text x="198.33" y="271.26" text-anchor="middle" class="value-label">582</text>
+<text x="170.33" y="366" text-anchor="middle" class="x-label">来回插拔</text>
+<text x="170.33" y="384" text-anchor="middle" class="x-id">plug_unplug</text>
+<path d="M 332.00 342.00 L 332.00 334.66 Q 332.00 330.66 336.00 330.66 L 374.00 330.66 Q 378.00 330.66 378.00 334.66 L 378.00 342.00 Z" class="bar bar-whole" data-tip="单向失联 · 整流切换
+数据块重传次数：均值 110 次
+标准差 ±2；各种子范围 108–113（n=8）" tabindex="0" aria-label="单向失联 · 整流切换，数据块重传次数：均值 110 次，标准差 ±2；各种子范围 108–113（n=8）"/>
+<line x1="355.00" y1="330.49" x2="355.00" y2="330.82" class="whisker"/><line x1="350.00" y1="330.49" x2="360.00" y2="330.49" class="whisker"/><line x1="350.00" y1="330.82" x2="360.00" y2="330.82" class="whisker"/>
+<text x="355.00" y="322.49" text-anchor="middle" class="value-label">110</text>
+<path d="M 388.00 342.00 L 388.00 339.22 Q 388.00 335.22 392.00 335.22 L 430.00 335.22 Q 434.00 335.22 434.00 339.22 L 434.00 342.00 Z" class="bar bar-class" data-tip="单向失联 · 按类别切换
+数据块重传次数：均值 66 次
+标准差 ±7；各种子范围 54–73（n=8）" tabindex="0" aria-label="单向失联 · 按类别切换，数据块重传次数：均值 66 次，标准差 ±7；各种子范围 54–73（n=8）"/>
+<line x1="411.00" y1="334.55" x2="411.00" y2="335.89" class="whisker"/><line x1="406.00" y1="334.55" x2="416.00" y2="334.55" class="whisker"/><line x1="406.00" y1="335.89" x2="416.00" y2="335.89" class="whisker"/>
+<text x="411.00" y="326.55" text-anchor="middle" class="value-label">66</text>
+<text x="383.00" y="366" text-anchor="middle" class="x-label">单向失联</text>
+<text x="383.00" y="384" text-anchor="middle" class="x-id">one_way_outage</text>
+<path d="M 544.67 342.00 L 544.67 95.66 Q 544.67 91.66 548.67 91.66 L 586.67 91.66 Q 590.67 91.66 590.67 95.66 L 590.67 342.00 Z" class="bar bar-whole" data-tip="质量波动 · 整流切换
+数据块重传次数：均值 2,438 次
+标准差 ±118；各种子范围 2,250–2,568（n=8）" tabindex="0" aria-label="质量波动 · 整流切换，数据块重传次数：均值 2,438 次，标准差 ±118；各种子范围 2,250–2,568（n=8）"/>
+<line x1="567.67" y1="79.58" x2="567.67" y2="103.74" class="whisker"/><line x1="562.67" y1="79.58" x2="572.67" y2="79.58" class="whisker"/><line x1="562.67" y1="103.74" x2="572.67" y2="103.74" class="whisker"/>
+<text x="567.67" y="71.58" text-anchor="middle" class="value-label">2,438</text>
+<path d="M 600.67 342.00 L 600.67 338.98 Q 600.67 334.98 604.67 334.98 L 642.67 334.98 Q 646.67 334.98 646.67 338.98 L 646.67 342.00 Z" class="bar bar-class" data-tip="质量波动 · 按类别切换
+数据块重传次数：均值 68 次
+标准差 ±8；各种子范围 56–79（n=8）" tabindex="0" aria-label="质量波动 · 按类别切换，数据块重传次数：均值 68 次，标准差 ±8；各种子范围 56–79（n=8）"/>
+<line x1="623.67" y1="334.21" x2="623.67" y2="335.75" class="whisker"/><line x1="618.67" y1="334.21" x2="628.67" y2="334.21" class="whisker"/><line x1="618.67" y1="335.75" x2="628.67" y2="335.75" class="whisker"/>
+<text x="623.67" y="326.21" text-anchor="middle" class="value-label">68</text>
+<text x="595.67" y="366" text-anchor="middle" class="x-label">质量波动</text>
+<text x="595.67" y="384" text-anchor="middle" class="x-id">quality_waves</text>
+</svg></div></div>
+    <div style="height:14px"></div>
+    <div class='table-wrap'><table class='data-table'><tr><th>场景</th><th>策略</th><th class='num'>丢包事件<br><span class='small muted'>次</span></th><th class='num'>其中大块丢包<br><span class='small muted'>次</span></th><th class='num'>其中控制丢包<br><span class='small muted'>次</span></th><th class='num'>控制ACK等待均值<br><span class='small muted'>ms</span></th><th class='num'>控制ACK等待p95<br><span class='small muted'>ms</span></th><th class='num'>作业重组等待均值<br><span class='small muted'>ms</span></th><th class='num'>作业重组等待p95<br><span class='small muted'>ms</span></th><th class='num'>块重传<br><span class='small muted'>次</span></th><th>优胜</th></tr><tbody><tr><td>来回插拔<br><span class='small muted'>plug_unplug</span></td><td><span class='dot whole' style='display:inline-block;margin-right:6px'></span>整流切换<br><span class='small muted'>whole</span></td><td class='num'>525 ± 12</td><td class='num'>522 ± 13</td><td class='num'>3 ± 2</td><td class='num'>13.9 ± 1.0</td><td class='num'>69.5 ± 5.9</td><td class='num'>1,569.7 ± 95.3</td><td class='num'>2,544.0 ± 254.7</td><td class='num'>556 ± 17</td><td><span class='badge badge-whole'>整流综合占优</span></td></tr><tr><td>来回插拔<br><span class='small muted'>plug_unplug</span></td><td><span class='dot class' style='display:inline-block;margin-right:6px'></span>按类别切换<br><span class='small muted'>class</span></td><td class='num'>544 ± 22</td><td class='num'>541 ± 21</td><td class='num'>3 ± 2</td><td class='num'>13.1 ± 1.2</td><td class='num'>63.2 ± 15.8</td><td class='num'>1,578.1 ± 153.0</td><td class='num'>2,682.8 ± 350.7</td><td class='num'>582 ± 29</td><td></td></tr><tr><td>单向失联<br><span class='small muted'>one_way_outage</span></td><td><span class='dot whole' style='display:inline-block;margin-right:6px'></span>整流切换<br><span class='small muted'>whole</span></td><td class='num'>4 ± 2</td><td class='num'>2 ± 2</td><td class='num'>1 ± 1</td><td class='num'>6.9 ± 0.6</td><td class='num'>10.0 ± 0.0</td><td class='num'>1,081.9 ± 15.5</td><td class='num'>1,553.5 ± 0.0</td><td class='num'>110 ± 2</td><td><span class='badge badge-whole'>整流综合占优</span></td></tr><tr><td>单向失联<br><span class='small muted'>one_way_outage</span></td><td><span class='dot class' style='display:inline-block;margin-right:6px'></span>按类别切换<br><span class='small muted'>class</span></td><td class='num'>5 ± 2</td><td class='num'>4 ± 2</td><td class='num'>1 ± 1</td><td class='num'>6.7 ± 0.6</td><td class='num'>10.0 ± 0.0</td><td class='num'>1,084.1 ± 16.1</td><td class='num'>1,580.5 ± 44.3</td><td class='num'>66 ± 7</td><td></td></tr><tr><td>质量波动<br><span class='small muted'>quality_waves</span></td><td><span class='dot whole' style='display:inline-block;margin-right:6px'></span>整流切换<br><span class='small muted'>whole</span></td><td class='num'>2,389 ± 112</td><td class='num'>2,375 ± 110</td><td class='num'>14 ± 5</td><td class='num'>31.1 ± 3.4</td><td class='num'>146.8 ± 10.9</td><td class='num'>2,108.1 ± 265.0</td><td class='num'>4,563.7 ± 933.5</td><td class='num'>2,438 ± 118</td><td><span class='badge badge-class'>按类别综合占优</span></td></tr><tr><td>质量波动<br><span class='small muted'>quality_waves</span></td><td><span class='dot class' style='display:inline-block;margin-right:6px'></span>按类别切换<br><span class='small muted'>class</span></td><td class='num'>38 ± 6</td><td class='num'>38 ± 6</td><td class='num'>0 ± 1</td><td class='num'>10.0 ± 0.6</td><td class='num'>18.0 ± 0.0</td><td class='num'>1,284.6 ± 37.9</td><td class='num'>1,774.2 ± 70.6</td><td class='num'>68 ± 8</td><td></td></tr></tbody></table></div>
+    <details class='seed-details'><summary>各种子逐行明细（48 次运行）</summary><div class='table-wrap'><table class='data-table'><tr><th>场景</th><th>策略</th><th class='num'>种子</th><th class='num'>丢包</th><th class='num'>控制ACK均值</th><th class='num'>控制ACK p95</th><th class='num'>作业均值</th><th class='num'>作业 p95</th><th class='num'>块重传</th><th class='num'>最终未交付</th></tr><tbody><tr><td>单向失联</td><td>按类别切换</td><td class='num'>101</td><td class='num'>8</td><td class='num'>6.4</td><td class='num'>10.0</td><td class='num'>1,074.6</td><td class='num'>1,556.3</td><td class='num'>72</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>202</td><td class='num'>6</td><td class='num'>7.7</td><td class='num'>10.0</td><td class='num'>1,075.4</td><td class='num'>1,558.7</td><td class='num'>66</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>303</td><td class='num'>4</td><td class='num'>7.5</td><td class='num'>10.0</td><td class='num'>1,076.4</td><td class='num'>1,557.3</td><td class='num'>62</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>404</td><td class='num'>3</td><td class='num'>6.8</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>62</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>505</td><td class='num'>7</td><td class='num'>6.4</td><td class='num'>10.0</td><td class='num'>1,075.9</td><td class='num'>1,555.8</td><td class='num'>72</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>606</td><td class='num'>3</td><td class='num'>6.4</td><td class='num'>10.0</td><td class='num'>1,076.6</td><td class='num'>1,557.7</td><td class='num'>54</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>707</td><td class='num'>5</td><td class='num'>6.4</td><td class='num'>10.0</td><td class='num'>1,108.7</td><td class='num'>1,648.7</td><td class='num'>73</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>20261202</td><td class='num'>3</td><td class='num'>6.0</td><td class='num'>10.0</td><td class='num'>1,111.4</td><td class='num'>1,655.7</td><td class='num'>67</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>101</td><td class='num'>5</td><td class='num'>6.7</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>113</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>202</td><td class='num'>7</td><td class='num'>7.7</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>112</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>303</td><td class='num'>3</td><td class='num'>7.5</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>109</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>404</td><td class='num'>3</td><td class='num'>6.2</td><td class='num'>10.0</td><td class='num'>1,107.0</td><td class='num'>1,553.5</td><td class='num'>110</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>505</td><td class='num'>3</td><td class='num'>7.1</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>108</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>606</td><td class='num'>3</td><td class='num'>6.2</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>111</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>707</td><td class='num'>1</td><td class='num'>6.7</td><td class='num'>10.0</td><td class='num'>1,073.5</td><td class='num'>1,553.5</td><td class='num'>110</td><td class='num'>0</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>20261202</td><td class='num'>5</td><td class='num'>7.1</td><td class='num'>10.0</td><td class='num'>1,107.0</td><td class='num'>1,553.5</td><td class='num'>111</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>101</td><td class='num'>540</td><td class='num'>13.8</td><td class='num'>72.7</td><td class='num'>1,552.1</td><td class='num'>2,651.0</td><td class='num'>565</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>202</td><td class='num'>566</td><td class='num'>15.0</td><td class='num'>73.0</td><td class='num'>1,659.2</td><td class='num'>3,083.0</td><td class='num'>611</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>303</td><td class='num'>573</td><td class='num'>12.7</td><td class='num'>70.9</td><td class='num'>1,482.0</td><td class='num'>2,416.5</td><td class='num'>624</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>404</td><td class='num'>521</td><td class='num'>11.7</td><td class='num'>39.2</td><td class='num'>1,534.7</td><td class='num'>2,658.0</td><td class='num'>561</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>505</td><td class='num'>551</td><td class='num'>11.8</td><td class='num'>36.1</td><td class='num'>1,549.1</td><td class='num'>2,474.5</td><td class='num'>592</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>606</td><td class='num'>525</td><td class='num'>12.7</td><td class='num'>71.0</td><td class='num'>1,458.9</td><td class='num'>2,403.0</td><td class='num'>551</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>707</td><td class='num'>561</td><td class='num'>14.5</td><td class='num'>71.5</td><td class='num'>1,921.6</td><td class='num'>3,347.7</td><td class='num'>603</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>20261202</td><td class='num'>517</td><td class='num'>12.5</td><td class='num'>70.9</td><td class='num'>1,466.9</td><td class='num'>2,428.5</td><td class='num'>549</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>101</td><td class='num'>525</td><td class='num'>13.9</td><td class='num'>70.9</td><td class='num'>1,508.3</td><td class='num'>2,349.5</td><td class='num'>556</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>202</td><td class='num'>545</td><td class='num'>13.5</td><td class='num'>71.5</td><td class='num'>1,515.8</td><td class='num'>2,425.0</td><td class='num'>585</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>303</td><td class='num'>519</td><td class='num'>14.2</td><td class='num'>71.2</td><td class='num'>1,698.2</td><td class='num'>3,149.0</td><td class='num'>558</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>404</td><td class='num'>521</td><td class='num'>12.6</td><td class='num'>61.4</td><td class='num'>1,468.2</td><td class='num'>2,430.0</td><td class='num'>550</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>505</td><td class='num'>542</td><td class='num'>13.3</td><td class='num'>70.9</td><td class='num'>1,684.0</td><td class='num'>2,572.7</td><td class='num'>575</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>606</td><td class='num'>516</td><td class='num'>15.1</td><td class='num'>72.0</td><td class='num'>1,488.3</td><td class='num'>2,411.5</td><td class='num'>535</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>707</td><td class='num'>512</td><td class='num'>15.4</td><td class='num'>78.1</td><td class='num'>1,530.7</td><td class='num'>2,474.5</td><td class='num'>541</td><td class='num'>0</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>20261202</td><td class='num'>519</td><td class='num'>12.9</td><td class='num'>60.3</td><td class='num'>1,664.3</td><td class='num'>2,539.9</td><td class='num'>551</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>101</td><td class='num'>40</td><td class='num'>8.9</td><td class='num'>18.0</td><td class='num'>1,334.9</td><td class='num'>1,939.1</td><td class='num'>71</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>202</td><td class='num'>39</td><td class='num'>9.3</td><td class='num'>18.0</td><td class='num'>1,219.5</td><td class='num'>1,721.4</td><td class='num'>70</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>303</td><td class='num'>30</td><td class='num'>10.3</td><td class='num'>18.0</td><td class='num'>1,267.7</td><td class='num'>1,721.1</td><td class='num'>56</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>404</td><td class='num'>49</td><td class='num'>10.2</td><td class='num'>18.0</td><td class='num'>1,312.1</td><td class='num'>1,771.1</td><td class='num'>79</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>505</td><td class='num'>42</td><td class='num'>10.5</td><td class='num'>18.0</td><td class='num'>1,270.8</td><td class='num'>1,774.4</td><td class='num'>77</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>606</td><td class='num'>35</td><td class='num'>9.6</td><td class='num'>18.0</td><td class='num'>1,319.6</td><td class='num'>1,765.6</td><td class='num'>63</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>707</td><td class='num'>32</td><td class='num'>10.5</td><td class='num'>18.0</td><td class='num'>1,294.4</td><td class='num'>1,771.4</td><td class='num'>65</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>20261202</td><td class='num'>39</td><td class='num'>10.7</td><td class='num'>18.0</td><td class='num'>1,257.9</td><td class='num'>1,729.4</td><td class='num'>66</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>101</td><td class='num'>2453</td><td class='num'>36.5</td><td class='num'>145.4</td><td class='num'>2,410.6</td><td class='num'>5,663.4</td><td class='num'>2503</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>202</td><td class='num'>2200</td><td class='num'>30.4</td><td class='num'>143.8</td><td class='num'>1,827.2</td><td class='num'>3,682.4</td><td class='num'>2250</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>303</td><td class='num'>2332</td><td class='num'>29.5</td><td class='num'>143.2</td><td class='num'>1,923.0</td><td class='num'>3,866.8</td><td class='num'>2372</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>404</td><td class='num'>2276</td><td class='num'>26.1</td><td class='num'>138.1</td><td class='num'>1,848.0</td><td class='num'>3,618.9</td><td class='num'>2313</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>505</td><td class='num'>2468</td><td class='num'>32.8</td><td class='num'>144.9</td><td class='num'>2,389.9</td><td class='num'>5,588.0</td><td class='num'>2518</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>606</td><td class='num'>2500</td><td class='num'>28.6</td><td class='num'>142.1</td><td class='num'>2,136.0</td><td class='num'>4,736.6</td><td class='num'>2556</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>707</td><td class='num'>2504</td><td class='num'>34.9</td><td class='num'>173.3</td><td class='num'>2,422.6</td><td class='num'>5,579.6</td><td class='num'>2568</td><td class='num'>0</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>20261202</td><td class='num'>2378</td><td class='num'>30.2</td><td class='num'>144.0</td><td class='num'>1,908.0</td><td class='num'>3,773.8</td><td class='num'>2427</td><td class='num'>0</td></tr></tbody></table></div></details>
+  </section>
+
+  <section>
+    <h2>场景时间线与切换证据</h2>
+    <div class='card'><h3>时间线验证 · 来回插拔 <span class='small muted'>plug_unplug · 规范种子 20261202</span></h3><p class='chart-note'>色带为 100ms 采样的双向探测健康状态（绿=连续 2 次双向确认可用，红=连续 3 次超时不可用，灰=确认中）；菱形为有线物理插拔，三角为大块到达，虚线/圆点为该策略的切换或控制路径事件；悬停各元素查看证据。</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--good)'></span>可用</span><span class='item'><span class='swatch' style='background:var(--critical)'></span>不可用</span><span class='item'><span class='swatch' style='background:var(--unknown)'></span>确认中</span><span class='item'><span class='swatch' style='background:var(--plug);transform:rotate(45deg)'></span>有线插拔</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-whole)'></span>整流切换事件</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-class)'></span>按类别控制路径事件</span></div><div class='panel-caption'><span class='dot whole'></span><b>整流切换</b><span>丢包 <b>519</b> 次</span><span>控制ACK p95 <b>60.3</b> ms</span><span>作业重组 p95 <b>2,539.9</b> ms</span><span>块首分配 有线 983 / 无线 1461</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="来回插拔 整流切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="92.98" y1="116.0" x2="92.98" y2="120.0" class="axis-line minor"/>
+<line x1="109.96" y1="116.0" x2="109.96" y2="120.0" class="axis-line minor"/>
+<line x1="126.94" y1="116.0" x2="126.94" y2="120.0" class="axis-line minor"/>
+<line x1="143.92" y1="116.0" x2="143.92" y2="120.0" class="axis-line minor"/>
+<line x1="160.90" y1="116.0" x2="160.90" y2="120.0" class="axis-line minor"/>
+<line x1="177.88" y1="116.0" x2="177.88" y2="120.0" class="axis-line minor"/>
+<line x1="194.86" y1="116.0" x2="194.86" y2="120.0" class="axis-line minor"/>
+<line x1="211.84" y1="116.0" x2="211.84" y2="120.0" class="axis-line minor"/>
+<line x1="228.82" y1="116.0" x2="228.82" y2="120.0" class="axis-line minor"/>
+<line x1="245.80" y1="24" x2="245.80" y2="116.0" class="vgrid"/>
+<line x1="245.80" y1="116.0" x2="245.80" y2="123.0" class="axis-line"/>
+<text x="245.80" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="262.78" y1="116.0" x2="262.78" y2="120.0" class="axis-line minor"/>
+<line x1="279.76" y1="116.0" x2="279.76" y2="120.0" class="axis-line minor"/>
+<line x1="296.75" y1="116.0" x2="296.75" y2="120.0" class="axis-line minor"/>
+<line x1="313.73" y1="116.0" x2="313.73" y2="120.0" class="axis-line minor"/>
+<line x1="330.71" y1="116.0" x2="330.71" y2="120.0" class="axis-line minor"/>
+<line x1="347.69" y1="116.0" x2="347.69" y2="120.0" class="axis-line minor"/>
+<line x1="364.67" y1="116.0" x2="364.67" y2="120.0" class="axis-line minor"/>
+<line x1="381.65" y1="116.0" x2="381.65" y2="120.0" class="axis-line minor"/>
+<line x1="398.63" y1="116.0" x2="398.63" y2="120.0" class="axis-line minor"/>
+<line x1="415.61" y1="24" x2="415.61" y2="116.0" class="vgrid"/>
+<line x1="415.61" y1="116.0" x2="415.61" y2="123.0" class="axis-line"/>
+<text x="415.61" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="432.59" y1="116.0" x2="432.59" y2="120.0" class="axis-line minor"/>
+<line x1="449.57" y1="116.0" x2="449.57" y2="120.0" class="axis-line minor"/>
+<line x1="466.55" y1="116.0" x2="466.55" y2="120.0" class="axis-line minor"/>
+<line x1="483.53" y1="116.0" x2="483.53" y2="120.0" class="axis-line minor"/>
+<line x1="500.51" y1="116.0" x2="500.51" y2="120.0" class="axis-line minor"/>
+<line x1="517.49" y1="116.0" x2="517.49" y2="120.0" class="axis-line minor"/>
+<line x1="534.47" y1="116.0" x2="534.47" y2="120.0" class="axis-line minor"/>
+<line x1="551.45" y1="116.0" x2="551.45" y2="120.0" class="axis-line minor"/>
+<line x1="568.43" y1="116.0" x2="568.43" y2="120.0" class="axis-line minor"/>
+<line x1="585.41" y1="24" x2="585.41" y2="116.0" class="vgrid"/>
+<line x1="585.41" y1="116.0" x2="585.41" y2="123.0" class="axis-line"/>
+<text x="585.41" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="602.39" y1="116.0" x2="602.39" y2="120.0" class="axis-line minor"/>
+<line x1="619.37" y1="116.0" x2="619.37" y2="120.0" class="axis-line minor"/>
+<line x1="636.35" y1="116.0" x2="636.35" y2="120.0" class="axis-line minor"/>
+<line x1="653.33" y1="116.0" x2="653.33" y2="120.0" class="axis-line minor"/>
+<line x1="670.31" y1="116.0" x2="670.31" y2="120.0" class="axis-line minor"/>
+<line x1="687.29" y1="116.0" x2="687.29" y2="120.0" class="axis-line minor"/>
+<line x1="704.27" y1="116.0" x2="704.27" y2="120.0" class="axis-line minor"/>
+<line x1="721.25" y1="116.0" x2="721.25" y2="120.0" class="axis-line minor"/>
+<line x1="738.24" y1="116.0" x2="738.24" y2="120.0" class="axis-line minor"/>
+<line x1="755.22" y1="24" x2="755.22" y2="116.0" class="vgrid"/>
+<line x1="755.22" y1="116.0" x2="755.22" y2="123.0" class="axis-line"/>
+<text x="755.22" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="772.20" y1="116.0" x2="772.20" y2="120.0" class="axis-line minor"/>
+<line x1="789.18" y1="116.0" x2="789.18" y2="120.0" class="axis-line minor"/>
+<line x1="806.16" y1="116.0" x2="806.16" y2="120.0" class="axis-line minor"/>
+<line x1="823.14" y1="116.0" x2="823.14" y2="120.0" class="axis-line minor"/>
+<line x1="840.12" y1="116.0" x2="840.12" y2="120.0" class="axis-line minor"/>
+<line x1="857.10" y1="116.0" x2="857.10" y2="120.0" class="axis-line minor"/>
+<line x1="874.08" y1="116.0" x2="874.08" y2="120.0" class="axis-line minor"/>
+<line x1="891.06" y1="116.0" x2="891.06" y2="120.0" class="axis-line minor"/>
+<line x1="908.04" y1="116.0" x2="908.04" y2="120.0" class="axis-line minor"/>
+<line x1="925.02" y1="24" x2="925.02" y2="116.0" class="vgrid"/>
+<line x1="925.02" y1="116.0" x2="925.02" y2="123.0" class="axis-line"/>
+<text x="925.02" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.87" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.87" y="36.0" width="100.18" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–6.0s"/>
+<rect x="178.05" y="36.0" width="118.86" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+6.0–13.0s"/>
+<rect x="296.91" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+13.0–13.1s"/>
+<rect x="298.61" y="36.0" width="117.16" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+13.1–20.0s"/>
+<rect x="415.78" y="36.0" width="118.86" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+20.0–27.0s"/>
+<rect x="534.64" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+27.0–27.1s"/>
+<rect x="536.34" y="36.0" width="117.16" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+27.1–34.0s"/>
+<rect x="653.50" y="36.0" width="101.88" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+34.0–40.0s"/>
+<rect x="755.39" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+40.0–40.1s"/>
+<rect x="757.08" y="36.0" width="184.92" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+40.1–51.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.87" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.87" y="72.0" width="864.13" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–51.0s"/>
+<path d="M 92.98 109 L 97 117 L 88 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 1.0s，大小 2.0 MB"/>
+<path d="M 171.09 109 L 176 117 L 167 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 5.6s，大小 6.0 MB"/>
+<path d="M 408.82 109 L 413 117 L 404 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 19.6s，大小 6.0 MB"/>
+<path d="M 646.54 109 L 651 117 L 642 117 Z" class="job-mark" data-tip="大块作业 J4 到达 @ 33.6s，大小 6.0 MB"/>
+<g class="ev-marker" data-tip="整流切换事件 @ 0.06s
+路径：（无） → 有线
+原因：初始选择：连续双向确认通过
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="77.07" y1="14" x2="77.07" y2="104" class="ev-hit"/><line x1="77.07" y1="22" x2="77.07" y2="100" class="ev-line mk-whole"/><circle cx="77.07" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 6.00s
+路径：有线 → 无线
+原因：活跃链路双向确认失效，整链迁移
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 120
+最近一次双向探测 RTT：10.02ms"><line x1="177.88" y1="14" x2="177.88" y2="104" class="ev-hit"/><line x1="177.88" y1="22" x2="177.88" y2="100" class="ev-line mk-whole"/><circle cx="177.88" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 14.56s
+路径：无线 → 有线
+原因：首选有线恢复并稳定 1.5s，带回差切回
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 32
+最近一次双向探测 RTT：2.72ms"><line x1="323.23" y1="14" x2="323.23" y2="104" class="ev-hit"/><line x1="323.23" y1="22" x2="323.23" y2="100" class="ev-line mk-whole"/><circle cx="323.23" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 20.00s
+路径：有线 → 无线
+原因：活跃链路双向确认失效，整链迁移
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 7
+最近一次双向探测 RTT：28.025ms"><line x1="415.61" y1="14" x2="415.61" y2="104" class="ev-hit"/><line x1="415.61" y1="22" x2="415.61" y2="100" class="ev-line mk-whole"/><circle cx="415.61" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 28.56s
+路径：无线 → 有线
+原因：首选有线恢复并稳定 1.5s，带回差切回
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 32
+最近一次双向探测 RTT：2.72ms"><line x1="560.96" y1="14" x2="560.96" y2="104" class="ev-hit"/><line x1="560.96" y1="22" x2="560.96" y2="100" class="ev-line mk-whole"/><circle cx="560.96" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 34.00s
+路径：有线 → 无线
+原因：活跃链路双向确认失效，整链迁移
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 1
+最近一次双向探测 RTT：21.021ms"><line x1="653.33" y1="14" x2="653.33" y2="104" class="ev-hit"/><line x1="653.33" y1="22" x2="653.33" y2="100" class="ev-line mk-whole"/><circle cx="653.33" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 41.56s
+路径：无线 → 有线
+原因：首选有线恢复并稳定 1.5s，带回差切回
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 32
+最近一次双向探测 RTT：2.72ms"><line x1="781.71" y1="14" x2="781.71" y2="104" class="ev-hit"/><line x1="781.71" y1="22" x2="781.71" y2="100" class="ev-line mk-whole"/><circle cx="781.71" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<path d="M 177.88 43 L 184 49 L 177.88 55 L 172 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 6.00s"/>
+<path d="M 296.75 43 L 303 49 L 296.75 55 L 291 49 Z" class="plug-mark" data-tip="有线物理插入 @ 13.00s"/>
+<path d="M 415.61 43 L 422 49 L 415.61 55 L 410 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 20.00s"/>
+<path d="M 534.47 43 L 540 49 L 534.47 55 L 528 49 Z" class="plug-mark" data-tip="有线物理插入 @ 27.00s"/>
+<path d="M 653.33 43 L 659 49 L 653.33 55 L 647 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 34.00s"/>
+<path d="M 755.22 43 L 761 49 L 755.22 55 L 749 49 Z" class="plug-mark" data-tip="有线物理插入 @ 40.00s"/>
+</svg><details class='event-details'><summary>事件明细（7 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>0.06s</td><td>初始选择：连续双向确认通过</td><td>— → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>6.00s</td><td>活跃链路双向确认失效，整链迁移</td><td>有线 → 无线</td><td class='num'>连击 120/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>14.56s</td><td>首选有线恢复并稳定 1.5s，带回差切回</td><td>无线 → 有线</td><td class='num'>连击 32/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>20.00s</td><td>活跃链路双向确认失效，整链迁移</td><td>有线 → 无线</td><td class='num'>连击 7/阈值 2；RTT 28.025ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>28.56s</td><td>首选有线恢复并稳定 1.5s，带回差切回</td><td>无线 → 有线</td><td class='num'>连击 32/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>34.00s</td><td>活跃链路双向确认失效，整链迁移</td><td>有线 → 无线</td><td class='num'>连击 1/阈值 2；RTT 21.021ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>41.56s</td><td>首选有线恢复并稳定 1.5s，带回差切回</td><td>无线 → 有线</td><td class='num'>连击 32/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details><div class='panel-caption'><span class='dot class'></span><b>按类别切换</b><span>丢包 <b>517</b> 次</span><span>控制ACK p95 <b>70.9</b> ms</span><span>作业重组 p95 <b>2,428.5</b> ms</span><span>块首分配 有线 692 / 无线 1752</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="来回插拔 按类别切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="92.98" y1="116.0" x2="92.98" y2="120.0" class="axis-line minor"/>
+<line x1="109.96" y1="116.0" x2="109.96" y2="120.0" class="axis-line minor"/>
+<line x1="126.94" y1="116.0" x2="126.94" y2="120.0" class="axis-line minor"/>
+<line x1="143.92" y1="116.0" x2="143.92" y2="120.0" class="axis-line minor"/>
+<line x1="160.90" y1="116.0" x2="160.90" y2="120.0" class="axis-line minor"/>
+<line x1="177.88" y1="116.0" x2="177.88" y2="120.0" class="axis-line minor"/>
+<line x1="194.86" y1="116.0" x2="194.86" y2="120.0" class="axis-line minor"/>
+<line x1="211.84" y1="116.0" x2="211.84" y2="120.0" class="axis-line minor"/>
+<line x1="228.82" y1="116.0" x2="228.82" y2="120.0" class="axis-line minor"/>
+<line x1="245.80" y1="24" x2="245.80" y2="116.0" class="vgrid"/>
+<line x1="245.80" y1="116.0" x2="245.80" y2="123.0" class="axis-line"/>
+<text x="245.80" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="262.78" y1="116.0" x2="262.78" y2="120.0" class="axis-line minor"/>
+<line x1="279.76" y1="116.0" x2="279.76" y2="120.0" class="axis-line minor"/>
+<line x1="296.75" y1="116.0" x2="296.75" y2="120.0" class="axis-line minor"/>
+<line x1="313.73" y1="116.0" x2="313.73" y2="120.0" class="axis-line minor"/>
+<line x1="330.71" y1="116.0" x2="330.71" y2="120.0" class="axis-line minor"/>
+<line x1="347.69" y1="116.0" x2="347.69" y2="120.0" class="axis-line minor"/>
+<line x1="364.67" y1="116.0" x2="364.67" y2="120.0" class="axis-line minor"/>
+<line x1="381.65" y1="116.0" x2="381.65" y2="120.0" class="axis-line minor"/>
+<line x1="398.63" y1="116.0" x2="398.63" y2="120.0" class="axis-line minor"/>
+<line x1="415.61" y1="24" x2="415.61" y2="116.0" class="vgrid"/>
+<line x1="415.61" y1="116.0" x2="415.61" y2="123.0" class="axis-line"/>
+<text x="415.61" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="432.59" y1="116.0" x2="432.59" y2="120.0" class="axis-line minor"/>
+<line x1="449.57" y1="116.0" x2="449.57" y2="120.0" class="axis-line minor"/>
+<line x1="466.55" y1="116.0" x2="466.55" y2="120.0" class="axis-line minor"/>
+<line x1="483.53" y1="116.0" x2="483.53" y2="120.0" class="axis-line minor"/>
+<line x1="500.51" y1="116.0" x2="500.51" y2="120.0" class="axis-line minor"/>
+<line x1="517.49" y1="116.0" x2="517.49" y2="120.0" class="axis-line minor"/>
+<line x1="534.47" y1="116.0" x2="534.47" y2="120.0" class="axis-line minor"/>
+<line x1="551.45" y1="116.0" x2="551.45" y2="120.0" class="axis-line minor"/>
+<line x1="568.43" y1="116.0" x2="568.43" y2="120.0" class="axis-line minor"/>
+<line x1="585.41" y1="24" x2="585.41" y2="116.0" class="vgrid"/>
+<line x1="585.41" y1="116.0" x2="585.41" y2="123.0" class="axis-line"/>
+<text x="585.41" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="602.39" y1="116.0" x2="602.39" y2="120.0" class="axis-line minor"/>
+<line x1="619.37" y1="116.0" x2="619.37" y2="120.0" class="axis-line minor"/>
+<line x1="636.35" y1="116.0" x2="636.35" y2="120.0" class="axis-line minor"/>
+<line x1="653.33" y1="116.0" x2="653.33" y2="120.0" class="axis-line minor"/>
+<line x1="670.31" y1="116.0" x2="670.31" y2="120.0" class="axis-line minor"/>
+<line x1="687.29" y1="116.0" x2="687.29" y2="120.0" class="axis-line minor"/>
+<line x1="704.27" y1="116.0" x2="704.27" y2="120.0" class="axis-line minor"/>
+<line x1="721.25" y1="116.0" x2="721.25" y2="120.0" class="axis-line minor"/>
+<line x1="738.24" y1="116.0" x2="738.24" y2="120.0" class="axis-line minor"/>
+<line x1="755.22" y1="24" x2="755.22" y2="116.0" class="vgrid"/>
+<line x1="755.22" y1="116.0" x2="755.22" y2="123.0" class="axis-line"/>
+<text x="755.22" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="772.20" y1="116.0" x2="772.20" y2="120.0" class="axis-line minor"/>
+<line x1="789.18" y1="116.0" x2="789.18" y2="120.0" class="axis-line minor"/>
+<line x1="806.16" y1="116.0" x2="806.16" y2="120.0" class="axis-line minor"/>
+<line x1="823.14" y1="116.0" x2="823.14" y2="120.0" class="axis-line minor"/>
+<line x1="840.12" y1="116.0" x2="840.12" y2="120.0" class="axis-line minor"/>
+<line x1="857.10" y1="116.0" x2="857.10" y2="120.0" class="axis-line minor"/>
+<line x1="874.08" y1="116.0" x2="874.08" y2="120.0" class="axis-line minor"/>
+<line x1="891.06" y1="116.0" x2="891.06" y2="120.0" class="axis-line minor"/>
+<line x1="908.04" y1="116.0" x2="908.04" y2="120.0" class="axis-line minor"/>
+<line x1="925.02" y1="24" x2="925.02" y2="116.0" class="vgrid"/>
+<line x1="925.02" y1="116.0" x2="925.02" y2="123.0" class="axis-line"/>
+<text x="925.02" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.87" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.87" y="36.0" width="100.18" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–6.0s"/>
+<rect x="178.05" y="36.0" width="118.86" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+6.0–13.0s"/>
+<rect x="296.91" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+13.0–13.1s"/>
+<rect x="298.61" y="36.0" width="117.16" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+13.1–20.0s"/>
+<rect x="415.78" y="36.0" width="118.86" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+20.0–27.0s"/>
+<rect x="534.64" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+27.0–27.1s"/>
+<rect x="536.34" y="36.0" width="117.16" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+27.1–34.0s"/>
+<rect x="653.50" y="36.0" width="101.88" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+34.0–40.0s"/>
+<rect x="755.39" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+40.0–40.1s"/>
+<rect x="757.08" y="36.0" width="184.92" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+40.1–51.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.87" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.87" y="72.0" width="864.13" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–51.0s"/>
+<path d="M 92.98 109 L 97 117 L 88 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 1.0s，大小 2.0 MB"/>
+<path d="M 171.09 109 L 176 117 L 167 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 5.6s，大小 6.0 MB"/>
+<path d="M 408.82 109 L 413 117 L 404 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 19.6s，大小 6.0 MB"/>
+<path d="M 646.54 109 L 651 117 L 642 117 Z" class="job-mark" data-tip="大块作业 J4 到达 @ 33.6s，大小 6.0 MB"/>
+<g class="ev-marker" data-tip="按类别切换事件 @ 6.00s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 12
+最近一次双向探测 RTT：10.02ms"><line x1="177.88" y1="14" x2="177.88" y2="104" class="ev-hit"/><line x1="177.88" y1="22" x2="177.88" y2="100" class="ev-line mk-class"/><circle cx="177.88" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 13.10s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="298.44" y1="14" x2="298.44" y2="104" class="ev-hit"/><line x1="298.44" y1="22" x2="298.44" y2="100" class="ev-line mk-class"/><circle cx="298.44" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 20.00s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 7
+最近一次双向探测 RTT：28.025ms"><line x1="415.61" y1="14" x2="415.61" y2="104" class="ev-hit"/><line x1="415.61" y1="22" x2="415.61" y2="100" class="ev-line mk-class"/><circle cx="415.61" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 27.10s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="536.17" y1="14" x2="536.17" y2="104" class="ev-hit"/><line x1="536.17" y1="22" x2="536.17" y2="100" class="ev-line mk-class"/><circle cx="536.17" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 34.00s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 30
+最近一次双向探测 RTT：21.021ms"><line x1="653.33" y1="14" x2="653.33" y2="104" class="ev-hit"/><line x1="653.33" y1="22" x2="653.33" y2="100" class="ev-line mk-class"/><circle cx="653.33" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 40.10s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="756.91" y1="14" x2="756.91" y2="104" class="ev-hit"/><line x1="756.91" y1="22" x2="756.91" y2="100" class="ev-line mk-class"/><circle cx="756.91" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<path d="M 177.88 43 L 184 49 L 177.88 55 L 172 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 6.00s"/>
+<path d="M 296.75 43 L 303 49 L 296.75 55 L 291 49 Z" class="plug-mark" data-tip="有线物理插入 @ 13.00s"/>
+<path d="M 415.61 43 L 422 49 L 415.61 55 L 410 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 20.00s"/>
+<path d="M 534.47 43 L 540 49 L 534.47 55 L 528 49 Z" class="plug-mark" data-tip="有线物理插入 @ 27.00s"/>
+<path d="M 653.33 43 L 659 49 L 653.33 55 L 647 49 Z" class="plug-mark" data-tip="有线物理拔出 @ 34.00s"/>
+<path d="M 755.22 43 L 761 49 L 755.22 55 L 749 49 Z" class="plug-mark" data-tip="有线物理插入 @ 40.00s"/>
+</svg><details class='event-details'><summary>事件明细（6 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>6.00s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 12/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>13.10s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>20.00s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 7/阈值 2；RTT 28.025ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>27.10s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>34.00s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 30/阈值 2；RTT 21.021ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>40.10s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details></div><div class='card'><h3>时间线验证 · 单向失联 <span class='small muted'>one_way_outage · 规范种子 20261202</span></h3><p class='chart-note'>色带为 100ms 采样的双向探测健康状态（绿=连续 2 次双向确认可用，红=连续 3 次超时不可用，灰=确认中）；菱形为有线物理插拔，三角为大块到达，虚线/圆点为该策略的切换或控制路径事件；悬停各元素查看证据。</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--good)'></span>可用</span><span class='item'><span class='swatch' style='background:var(--critical)'></span>不可用</span><span class='item'><span class='swatch' style='background:var(--unknown)'></span>确认中</span><span class='item'><span class='swatch' style='background:var(--plug);transform:rotate(45deg)'></span>有线插拔</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-whole)'></span>整流切换事件</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-class)'></span>按类别控制路径事件</span></div><div class='panel-caption'><span class='dot whole'></span><b>整流切换</b><span>丢包 <b>5</b> 次</span><span>控制ACK p95 <b>10.0</b> ms</span><span>作业重组 p95 <b>1,553.5</b> ms</span><span>块首分配 有线 1955 / 无线 0</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="单向失联 整流切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="91.46" y1="116.0" x2="91.46" y2="120.0" class="axis-line minor"/>
+<line x1="106.93" y1="116.0" x2="106.93" y2="120.0" class="axis-line minor"/>
+<line x1="122.39" y1="116.0" x2="122.39" y2="120.0" class="axis-line minor"/>
+<line x1="137.86" y1="116.0" x2="137.86" y2="120.0" class="axis-line minor"/>
+<line x1="153.32" y1="116.0" x2="153.32" y2="120.0" class="axis-line minor"/>
+<line x1="168.79" y1="116.0" x2="168.79" y2="120.0" class="axis-line minor"/>
+<line x1="184.25" y1="116.0" x2="184.25" y2="120.0" class="axis-line minor"/>
+<line x1="199.71" y1="116.0" x2="199.71" y2="120.0" class="axis-line minor"/>
+<line x1="215.18" y1="116.0" x2="215.18" y2="120.0" class="axis-line minor"/>
+<line x1="230.64" y1="24" x2="230.64" y2="116.0" class="vgrid"/>
+<line x1="230.64" y1="116.0" x2="230.64" y2="123.0" class="axis-line"/>
+<text x="230.64" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="246.11" y1="116.0" x2="246.11" y2="120.0" class="axis-line minor"/>
+<line x1="261.57" y1="116.0" x2="261.57" y2="120.0" class="axis-line minor"/>
+<line x1="277.04" y1="116.0" x2="277.04" y2="120.0" class="axis-line minor"/>
+<line x1="292.50" y1="116.0" x2="292.50" y2="120.0" class="axis-line minor"/>
+<line x1="307.96" y1="116.0" x2="307.96" y2="120.0" class="axis-line minor"/>
+<line x1="323.43" y1="116.0" x2="323.43" y2="120.0" class="axis-line minor"/>
+<line x1="338.89" y1="116.0" x2="338.89" y2="120.0" class="axis-line minor"/>
+<line x1="354.36" y1="116.0" x2="354.36" y2="120.0" class="axis-line minor"/>
+<line x1="369.82" y1="116.0" x2="369.82" y2="120.0" class="axis-line minor"/>
+<line x1="385.29" y1="24" x2="385.29" y2="116.0" class="vgrid"/>
+<line x1="385.29" y1="116.0" x2="385.29" y2="123.0" class="axis-line"/>
+<text x="385.29" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="400.75" y1="116.0" x2="400.75" y2="120.0" class="axis-line minor"/>
+<line x1="416.21" y1="116.0" x2="416.21" y2="120.0" class="axis-line minor"/>
+<line x1="431.68" y1="116.0" x2="431.68" y2="120.0" class="axis-line minor"/>
+<line x1="447.14" y1="116.0" x2="447.14" y2="120.0" class="axis-line minor"/>
+<line x1="462.61" y1="116.0" x2="462.61" y2="120.0" class="axis-line minor"/>
+<line x1="478.07" y1="116.0" x2="478.07" y2="120.0" class="axis-line minor"/>
+<line x1="493.54" y1="116.0" x2="493.54" y2="120.0" class="axis-line minor"/>
+<line x1="509.00" y1="116.0" x2="509.00" y2="120.0" class="axis-line minor"/>
+<line x1="524.46" y1="116.0" x2="524.46" y2="120.0" class="axis-line minor"/>
+<line x1="539.93" y1="24" x2="539.93" y2="116.0" class="vgrid"/>
+<line x1="539.93" y1="116.0" x2="539.93" y2="123.0" class="axis-line"/>
+<text x="539.93" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="555.39" y1="116.0" x2="555.39" y2="120.0" class="axis-line minor"/>
+<line x1="570.86" y1="116.0" x2="570.86" y2="120.0" class="axis-line minor"/>
+<line x1="586.32" y1="116.0" x2="586.32" y2="120.0" class="axis-line minor"/>
+<line x1="601.79" y1="116.0" x2="601.79" y2="120.0" class="axis-line minor"/>
+<line x1="617.25" y1="116.0" x2="617.25" y2="120.0" class="axis-line minor"/>
+<line x1="632.71" y1="116.0" x2="632.71" y2="120.0" class="axis-line minor"/>
+<line x1="648.18" y1="116.0" x2="648.18" y2="120.0" class="axis-line minor"/>
+<line x1="663.64" y1="116.0" x2="663.64" y2="120.0" class="axis-line minor"/>
+<line x1="679.11" y1="116.0" x2="679.11" y2="120.0" class="axis-line minor"/>
+<line x1="694.57" y1="24" x2="694.57" y2="116.0" class="vgrid"/>
+<line x1="694.57" y1="116.0" x2="694.57" y2="123.0" class="axis-line"/>
+<text x="694.57" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="710.04" y1="116.0" x2="710.04" y2="120.0" class="axis-line minor"/>
+<line x1="725.50" y1="116.0" x2="725.50" y2="120.0" class="axis-line minor"/>
+<line x1="740.96" y1="116.0" x2="740.96" y2="120.0" class="axis-line minor"/>
+<line x1="756.43" y1="116.0" x2="756.43" y2="120.0" class="axis-line minor"/>
+<line x1="771.89" y1="116.0" x2="771.89" y2="120.0" class="axis-line minor"/>
+<line x1="787.36" y1="116.0" x2="787.36" y2="120.0" class="axis-line minor"/>
+<line x1="802.82" y1="116.0" x2="802.82" y2="120.0" class="axis-line minor"/>
+<line x1="818.29" y1="116.0" x2="818.29" y2="120.0" class="axis-line minor"/>
+<line x1="833.75" y1="116.0" x2="833.75" y2="120.0" class="axis-line minor"/>
+<line x1="849.21" y1="24" x2="849.21" y2="116.0" class="vgrid"/>
+<line x1="849.21" y1="116.0" x2="849.21" y2="123.0" class="axis-line"/>
+<text x="849.21" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="864.68" y1="116.0" x2="864.68" y2="120.0" class="axis-line minor"/>
+<line x1="880.14" y1="116.0" x2="880.14" y2="120.0" class="axis-line minor"/>
+<line x1="895.61" y1="116.0" x2="895.61" y2="120.0" class="axis-line minor"/>
+<line x1="911.07" y1="116.0" x2="911.07" y2="120.0" class="axis-line minor"/>
+<line x1="926.54" y1="116.0" x2="926.54" y2="120.0" class="axis-line minor"/>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.70" y="36.0" width="465.48" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–30.2s"/>
+<rect x="543.18" y="36.0" width="216.50" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+30.2–44.2s"/>
+<rect x="759.68" y="36.0" width="182.32" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+44.2–56.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.70" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.70" y="72.0" width="156.19" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–10.2s"/>
+<rect x="233.89" y="72.0" width="216.50" height="26.0" class="h-unavailable" data-tip="无线链路 · 不可用（门控未通过）
+10.2–24.2s"/>
+<rect x="450.39" y="72.0" width="491.61" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+24.2–56.0s"/>
+<path d="M 106.93 109 L 111 117 L 102 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 2.0s，大小 3.0 MB"/>
+<path d="M 331.16 109 L 336 117 L 327 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 16.5s，大小 5.0 MB"/>
+<path d="M 516.73 109 L 521 117 L 512 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 28.5s，大小 8.0 MB"/>
+<g class="ev-marker" data-tip="整流切换事件 @ 0.06s
+路径：（无） → 有线
+原因：初始选择：连续双向确认通过
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="76.97" y1="14" x2="76.97" y2="104" class="ev-hit"/><line x1="76.97" y1="22" x2="76.97" y2="100" class="ev-line mk-whole"/><circle cx="76.97" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 30.21s
+路径：有线 → 无线
+原因：活跃链路双向确认失效，整链迁移
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 123
+最近一次双向探测 RTT：10.02ms"><line x1="543.18" y1="14" x2="543.18" y2="104" class="ev-hit"/><line x1="543.18" y1="22" x2="543.18" y2="100" class="ev-line mk-whole"/><circle cx="543.18" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 45.62s
+路径：无线 → 有线
+原因：首选有线恢复并稳定 1.5s，带回差切回
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 32
+最近一次双向探测 RTT：2.72ms"><line x1="781.48" y1="14" x2="781.48" y2="104" class="ev-hit"/><line x1="781.48" y1="22" x2="781.48" y2="100" class="ev-line mk-whole"/><circle cx="781.48" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+</svg><details class='event-details'><summary>事件明细（3 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>0.06s</td><td>初始选择：连续双向确认通过</td><td>— → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>30.21s</td><td>活跃链路双向确认失效，整链迁移</td><td>有线 → 无线</td><td class='num'>连击 123/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>45.62s</td><td>首选有线恢复并稳定 1.5s，带回差切回</td><td>无线 → 有线</td><td class='num'>连击 32/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details><div class='panel-caption'><span class='dot class'></span><b>按类别切换</b><span>丢包 <b>3</b> 次</span><span>控制ACK p95 <b>10.0</b> ms</span><span>作业重组 p95 <b>1,655.7</b> ms</span><span>块首分配 有线 1440 / 无线 515</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="单向失联 按类别切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="91.46" y1="116.0" x2="91.46" y2="120.0" class="axis-line minor"/>
+<line x1="106.93" y1="116.0" x2="106.93" y2="120.0" class="axis-line minor"/>
+<line x1="122.39" y1="116.0" x2="122.39" y2="120.0" class="axis-line minor"/>
+<line x1="137.86" y1="116.0" x2="137.86" y2="120.0" class="axis-line minor"/>
+<line x1="153.32" y1="116.0" x2="153.32" y2="120.0" class="axis-line minor"/>
+<line x1="168.79" y1="116.0" x2="168.79" y2="120.0" class="axis-line minor"/>
+<line x1="184.25" y1="116.0" x2="184.25" y2="120.0" class="axis-line minor"/>
+<line x1="199.71" y1="116.0" x2="199.71" y2="120.0" class="axis-line minor"/>
+<line x1="215.18" y1="116.0" x2="215.18" y2="120.0" class="axis-line minor"/>
+<line x1="230.64" y1="24" x2="230.64" y2="116.0" class="vgrid"/>
+<line x1="230.64" y1="116.0" x2="230.64" y2="123.0" class="axis-line"/>
+<text x="230.64" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="246.11" y1="116.0" x2="246.11" y2="120.0" class="axis-line minor"/>
+<line x1="261.57" y1="116.0" x2="261.57" y2="120.0" class="axis-line minor"/>
+<line x1="277.04" y1="116.0" x2="277.04" y2="120.0" class="axis-line minor"/>
+<line x1="292.50" y1="116.0" x2="292.50" y2="120.0" class="axis-line minor"/>
+<line x1="307.96" y1="116.0" x2="307.96" y2="120.0" class="axis-line minor"/>
+<line x1="323.43" y1="116.0" x2="323.43" y2="120.0" class="axis-line minor"/>
+<line x1="338.89" y1="116.0" x2="338.89" y2="120.0" class="axis-line minor"/>
+<line x1="354.36" y1="116.0" x2="354.36" y2="120.0" class="axis-line minor"/>
+<line x1="369.82" y1="116.0" x2="369.82" y2="120.0" class="axis-line minor"/>
+<line x1="385.29" y1="24" x2="385.29" y2="116.0" class="vgrid"/>
+<line x1="385.29" y1="116.0" x2="385.29" y2="123.0" class="axis-line"/>
+<text x="385.29" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="400.75" y1="116.0" x2="400.75" y2="120.0" class="axis-line minor"/>
+<line x1="416.21" y1="116.0" x2="416.21" y2="120.0" class="axis-line minor"/>
+<line x1="431.68" y1="116.0" x2="431.68" y2="120.0" class="axis-line minor"/>
+<line x1="447.14" y1="116.0" x2="447.14" y2="120.0" class="axis-line minor"/>
+<line x1="462.61" y1="116.0" x2="462.61" y2="120.0" class="axis-line minor"/>
+<line x1="478.07" y1="116.0" x2="478.07" y2="120.0" class="axis-line minor"/>
+<line x1="493.54" y1="116.0" x2="493.54" y2="120.0" class="axis-line minor"/>
+<line x1="509.00" y1="116.0" x2="509.00" y2="120.0" class="axis-line minor"/>
+<line x1="524.46" y1="116.0" x2="524.46" y2="120.0" class="axis-line minor"/>
+<line x1="539.93" y1="24" x2="539.93" y2="116.0" class="vgrid"/>
+<line x1="539.93" y1="116.0" x2="539.93" y2="123.0" class="axis-line"/>
+<text x="539.93" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="555.39" y1="116.0" x2="555.39" y2="120.0" class="axis-line minor"/>
+<line x1="570.86" y1="116.0" x2="570.86" y2="120.0" class="axis-line minor"/>
+<line x1="586.32" y1="116.0" x2="586.32" y2="120.0" class="axis-line minor"/>
+<line x1="601.79" y1="116.0" x2="601.79" y2="120.0" class="axis-line minor"/>
+<line x1="617.25" y1="116.0" x2="617.25" y2="120.0" class="axis-line minor"/>
+<line x1="632.71" y1="116.0" x2="632.71" y2="120.0" class="axis-line minor"/>
+<line x1="648.18" y1="116.0" x2="648.18" y2="120.0" class="axis-line minor"/>
+<line x1="663.64" y1="116.0" x2="663.64" y2="120.0" class="axis-line minor"/>
+<line x1="679.11" y1="116.0" x2="679.11" y2="120.0" class="axis-line minor"/>
+<line x1="694.57" y1="24" x2="694.57" y2="116.0" class="vgrid"/>
+<line x1="694.57" y1="116.0" x2="694.57" y2="123.0" class="axis-line"/>
+<text x="694.57" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="710.04" y1="116.0" x2="710.04" y2="120.0" class="axis-line minor"/>
+<line x1="725.50" y1="116.0" x2="725.50" y2="120.0" class="axis-line minor"/>
+<line x1="740.96" y1="116.0" x2="740.96" y2="120.0" class="axis-line minor"/>
+<line x1="756.43" y1="116.0" x2="756.43" y2="120.0" class="axis-line minor"/>
+<line x1="771.89" y1="116.0" x2="771.89" y2="120.0" class="axis-line minor"/>
+<line x1="787.36" y1="116.0" x2="787.36" y2="120.0" class="axis-line minor"/>
+<line x1="802.82" y1="116.0" x2="802.82" y2="120.0" class="axis-line minor"/>
+<line x1="818.29" y1="116.0" x2="818.29" y2="120.0" class="axis-line minor"/>
+<line x1="833.75" y1="116.0" x2="833.75" y2="120.0" class="axis-line minor"/>
+<line x1="849.21" y1="24" x2="849.21" y2="116.0" class="vgrid"/>
+<line x1="849.21" y1="116.0" x2="849.21" y2="123.0" class="axis-line"/>
+<text x="849.21" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="864.68" y1="116.0" x2="864.68" y2="120.0" class="axis-line minor"/>
+<line x1="880.14" y1="116.0" x2="880.14" y2="120.0" class="axis-line minor"/>
+<line x1="895.61" y1="116.0" x2="895.61" y2="120.0" class="axis-line minor"/>
+<line x1="911.07" y1="116.0" x2="911.07" y2="120.0" class="axis-line minor"/>
+<line x1="926.54" y1="116.0" x2="926.54" y2="120.0" class="axis-line minor"/>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.70" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.70" y="36.0" width="465.48" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–30.2s"/>
+<rect x="543.18" y="36.0" width="216.50" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+30.2–44.2s"/>
+<rect x="759.68" y="36.0" width="182.32" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+44.2–56.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.70" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.70" y="72.0" width="156.19" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–10.2s"/>
+<rect x="233.89" y="72.0" width="216.50" height="26.0" class="h-unavailable" data-tip="无线链路 · 不可用（门控未通过）
+10.2–24.2s"/>
+<rect x="450.39" y="72.0" width="491.61" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+24.2–56.0s"/>
+<path d="M 106.93 109 L 111 117 L 102 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 2.0s，大小 3.0 MB"/>
+<path d="M 331.16 109 L 336 117 L 327 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 16.5s，大小 5.0 MB"/>
+<path d="M 516.73 109 L 521 117 L 512 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 28.5s，大小 8.0 MB"/>
+<g class="ev-marker" data-tip="按类别切换事件 @ 30.25s
+路径：有线 → 无线
+原因：保留路径未通过双向确认，迁移到其它已确认链路
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 124
+最近一次双向探测 RTT：10.02ms"><line x1="543.79" y1="14" x2="543.79" y2="104" class="ev-hit"/><line x1="543.79" y1="22" x2="543.79" y2="100" class="ev-line mk-class"/><circle cx="543.79" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 30.30s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 125
+最近一次双向探测 RTT：10.02ms"><line x1="544.57" y1="14" x2="544.57" y2="104" class="ev-hit"/><line x1="544.57" y1="22" x2="544.57" y2="100" class="ev-line mk-class"/><circle cx="544.57" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 44.20s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 3
+最近一次双向探测 RTT：2.72ms"><line x1="759.52" y1="14" x2="759.52" y2="104" class="ev-hit"/><line x1="759.52" y1="22" x2="759.52" y2="100" class="ev-line mk-class"/><circle cx="759.52" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+</svg><details class='event-details'><summary>事件明细（3 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>30.25s</td><td>保留路径未通过双向确认，迁移到其它已确认链路</td><td>有线 → 无线</td><td class='num'>连击 124/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>30.30s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 125/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>44.20s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 3/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details></div><div class='card'><h3>时间线验证 · 质量波动 <span class='small muted'>quality_waves · 规范种子 20261202</span></h3><p class='chart-note'>色带为 100ms 采样的双向探测健康状态（绿=连续 2 次双向确认可用，红=连续 3 次超时不可用，灰=确认中）；菱形为有线物理插拔，三角为大块到达，虚线/圆点为该策略的切换或控制路径事件；悬停各元素查看证据。</p><div class='legend'><span class='item'><span class='swatch' style='background:var(--good)'></span>可用</span><span class='item'><span class='swatch' style='background:var(--critical)'></span>不可用</span><span class='item'><span class='swatch' style='background:var(--unknown)'></span>确认中</span><span class='item'><span class='swatch' style='background:var(--plug);transform:rotate(45deg)'></span>有线插拔</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-whole)'></span>整流切换事件</span><span class='item'><span class='swatch line' style='border-top-color:var(--c-class)'></span>按类别控制路径事件</span></div><div class='panel-caption'><span class='dot whole'></span><b>整流切换</b><span>丢包 <b>2378</b> 次</span><span>控制ACK p95 <b>144.0</b> ms</span><span>作业重组 p95 <b>3,773.8</b> ms</span><span>块首分配 有线 2871 / 无线 0</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="质量波动 整流切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="92.65" y1="116.0" x2="92.65" y2="120.0" class="axis-line minor"/>
+<line x1="109.31" y1="116.0" x2="109.31" y2="120.0" class="axis-line minor"/>
+<line x1="125.96" y1="116.0" x2="125.96" y2="120.0" class="axis-line minor"/>
+<line x1="142.62" y1="116.0" x2="142.62" y2="120.0" class="axis-line minor"/>
+<line x1="159.27" y1="116.0" x2="159.27" y2="120.0" class="axis-line minor"/>
+<line x1="175.92" y1="116.0" x2="175.92" y2="120.0" class="axis-line minor"/>
+<line x1="192.58" y1="116.0" x2="192.58" y2="120.0" class="axis-line minor"/>
+<line x1="209.23" y1="116.0" x2="209.23" y2="120.0" class="axis-line minor"/>
+<line x1="225.88" y1="116.0" x2="225.88" y2="120.0" class="axis-line minor"/>
+<line x1="242.54" y1="24" x2="242.54" y2="116.0" class="vgrid"/>
+<line x1="242.54" y1="116.0" x2="242.54" y2="123.0" class="axis-line"/>
+<text x="242.54" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="259.19" y1="116.0" x2="259.19" y2="120.0" class="axis-line minor"/>
+<line x1="275.85" y1="116.0" x2="275.85" y2="120.0" class="axis-line minor"/>
+<line x1="292.50" y1="116.0" x2="292.50" y2="120.0" class="axis-line minor"/>
+<line x1="309.15" y1="116.0" x2="309.15" y2="120.0" class="axis-line minor"/>
+<line x1="325.81" y1="116.0" x2="325.81" y2="120.0" class="axis-line minor"/>
+<line x1="342.46" y1="116.0" x2="342.46" y2="120.0" class="axis-line minor"/>
+<line x1="359.12" y1="116.0" x2="359.12" y2="120.0" class="axis-line minor"/>
+<line x1="375.77" y1="116.0" x2="375.77" y2="120.0" class="axis-line minor"/>
+<line x1="392.42" y1="116.0" x2="392.42" y2="120.0" class="axis-line minor"/>
+<line x1="409.08" y1="24" x2="409.08" y2="116.0" class="vgrid"/>
+<line x1="409.08" y1="116.0" x2="409.08" y2="123.0" class="axis-line"/>
+<text x="409.08" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="425.73" y1="116.0" x2="425.73" y2="120.0" class="axis-line minor"/>
+<line x1="442.38" y1="116.0" x2="442.38" y2="120.0" class="axis-line minor"/>
+<line x1="459.04" y1="116.0" x2="459.04" y2="120.0" class="axis-line minor"/>
+<line x1="475.69" y1="116.0" x2="475.69" y2="120.0" class="axis-line minor"/>
+<line x1="492.35" y1="116.0" x2="492.35" y2="120.0" class="axis-line minor"/>
+<line x1="509.00" y1="116.0" x2="509.00" y2="120.0" class="axis-line minor"/>
+<line x1="525.65" y1="116.0" x2="525.65" y2="120.0" class="axis-line minor"/>
+<line x1="542.31" y1="116.0" x2="542.31" y2="120.0" class="axis-line minor"/>
+<line x1="558.96" y1="116.0" x2="558.96" y2="120.0" class="axis-line minor"/>
+<line x1="575.62" y1="24" x2="575.62" y2="116.0" class="vgrid"/>
+<line x1="575.62" y1="116.0" x2="575.62" y2="123.0" class="axis-line"/>
+<text x="575.62" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="592.27" y1="116.0" x2="592.27" y2="120.0" class="axis-line minor"/>
+<line x1="608.92" y1="116.0" x2="608.92" y2="120.0" class="axis-line minor"/>
+<line x1="625.58" y1="116.0" x2="625.58" y2="120.0" class="axis-line minor"/>
+<line x1="642.23" y1="116.0" x2="642.23" y2="120.0" class="axis-line minor"/>
+<line x1="658.88" y1="116.0" x2="658.88" y2="120.0" class="axis-line minor"/>
+<line x1="675.54" y1="116.0" x2="675.54" y2="120.0" class="axis-line minor"/>
+<line x1="692.19" y1="116.0" x2="692.19" y2="120.0" class="axis-line minor"/>
+<line x1="708.85" y1="116.0" x2="708.85" y2="120.0" class="axis-line minor"/>
+<line x1="725.50" y1="116.0" x2="725.50" y2="120.0" class="axis-line minor"/>
+<line x1="742.15" y1="24" x2="742.15" y2="116.0" class="vgrid"/>
+<line x1="742.15" y1="116.0" x2="742.15" y2="123.0" class="axis-line"/>
+<text x="742.15" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="758.81" y1="116.0" x2="758.81" y2="120.0" class="axis-line minor"/>
+<line x1="775.46" y1="116.0" x2="775.46" y2="120.0" class="axis-line minor"/>
+<line x1="792.12" y1="116.0" x2="792.12" y2="120.0" class="axis-line minor"/>
+<line x1="808.77" y1="116.0" x2="808.77" y2="120.0" class="axis-line minor"/>
+<line x1="825.42" y1="116.0" x2="825.42" y2="120.0" class="axis-line minor"/>
+<line x1="842.08" y1="116.0" x2="842.08" y2="120.0" class="axis-line minor"/>
+<line x1="858.73" y1="116.0" x2="858.73" y2="120.0" class="axis-line minor"/>
+<line x1="875.38" y1="116.0" x2="875.38" y2="120.0" class="axis-line minor"/>
+<line x1="892.04" y1="116.0" x2="892.04" y2="120.0" class="axis-line minor"/>
+<line x1="908.69" y1="24" x2="908.69" y2="116.0" class="vgrid"/>
+<line x1="908.69" y1="116.0" x2="908.69" y2="123.0" class="axis-line"/>
+<text x="908.69" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="925.35" y1="116.0" x2="925.35" y2="120.0" class="axis-line minor"/>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.83" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.83" y="36.0" width="194.85" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–11.8s"/>
+<rect x="272.68" y="36.0" width="1.67" height="26.0" class="h-unavailable" data-tip="有线链路 · 不可用（门控未通过）
+11.8–11.9s"/>
+<rect x="274.35" y="36.0" width="667.65" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+11.9–52.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.83" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.83" y="72.0" width="864.17" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–52.0s"/>
+<path d="M 100.98 109 L 105 117 L 96 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 1.5s，大小 2.5 MB"/>
+<path d="M 225.88 109 L 230 117 L 221 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 9.0s，大小 8.0 MB"/>
+<path d="M 484.02 109 L 489 117 L 480 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 24.5s，大小 8.0 MB"/>
+<path d="M 667.21 109 L 672 117 L 663 117 Z" class="job-mark" data-tip="大块作业 J4 到达 @ 35.5s，大小 5.0 MB"/>
+<g class="ev-marker" data-tip="整流切换事件 @ 0.06s
+路径：（无） → 有线
+原因：初始选择：连续双向确认通过
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 2
+最近一次双向探测 RTT：2.72ms"><line x1="77.04" y1="14" x2="77.04" y2="104" class="ev-hit"/><line x1="77.04" y1="22" x2="77.04" y2="100" class="ev-line mk-whole"/><circle cx="77.04" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 11.81s
+路径：有线 → 无线
+原因：活跃链路双向确认失效，整链迁移
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 40
+最近一次双向探测 RTT：10.02ms"><line x1="272.68" y1="14" x2="272.68" y2="104" class="ev-hit"/><line x1="272.68" y1="22" x2="272.68" y2="100" class="ev-line mk-whole"/><circle cx="272.68" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+<g class="ev-marker" data-tip="整流切换事件 @ 13.38s
+路径：无线 → 有线
+原因：首选有线恢复并稳定 1.5s，带回差切回
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 1
+最近一次双向探测 RTT：38.039ms"><line x1="298.83" y1="14" x2="298.83" y2="104" class="ev-hit"/><line x1="298.83" y1="22" x2="298.83" y2="100" class="ev-line mk-whole"/><circle cx="298.83" cy="20" r="4.6" class="ev-dot mk-whole"/></g>
+</svg><details class='event-details'><summary>事件明细（3 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>0.06s</td><td>初始选择：连续双向确认通过</td><td>— → 有线</td><td class='num'>连击 2/阈值 2；RTT 2.72ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>11.81s</td><td>活跃链路双向确认失效，整链迁移</td><td>有线 → 无线</td><td class='num'>连击 40/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>13.38s</td><td>首选有线恢复并稳定 1.5s，带回差切回</td><td>无线 → 有线</td><td class='num'>连击 1/阈值 2；RTT 38.039ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details><div class='panel-caption'><span class='dot class'></span><b>按类别切换</b><span>丢包 <b>39</b> 次</span><span>控制ACK p95 <b>18.0</b> ms</span><span>作业重组 p95 <b>1,729.4</b> ms</span><span>块首分配 有线 1526 / 无线 1345</span></div><svg class="timeline-svg" viewBox="0 0 960 172" role="img" aria-label="质量波动 按类别切换 链路可用性时间线">
+<rect x="0" y="0" width="960" height="172" class="svg-surface"/>
+<line x1="76.00" y1="24" x2="76.00" y2="116.0" class="vgrid"/>
+<line x1="76.00" y1="116.0" x2="76.00" y2="123.0" class="axis-line"/>
+<text x="76.00" y="138.0" text-anchor="middle" class="tick-label">0s</text>
+<line x1="92.65" y1="116.0" x2="92.65" y2="120.0" class="axis-line minor"/>
+<line x1="109.31" y1="116.0" x2="109.31" y2="120.0" class="axis-line minor"/>
+<line x1="125.96" y1="116.0" x2="125.96" y2="120.0" class="axis-line minor"/>
+<line x1="142.62" y1="116.0" x2="142.62" y2="120.0" class="axis-line minor"/>
+<line x1="159.27" y1="116.0" x2="159.27" y2="120.0" class="axis-line minor"/>
+<line x1="175.92" y1="116.0" x2="175.92" y2="120.0" class="axis-line minor"/>
+<line x1="192.58" y1="116.0" x2="192.58" y2="120.0" class="axis-line minor"/>
+<line x1="209.23" y1="116.0" x2="209.23" y2="120.0" class="axis-line minor"/>
+<line x1="225.88" y1="116.0" x2="225.88" y2="120.0" class="axis-line minor"/>
+<line x1="242.54" y1="24" x2="242.54" y2="116.0" class="vgrid"/>
+<line x1="242.54" y1="116.0" x2="242.54" y2="123.0" class="axis-line"/>
+<text x="242.54" y="138.0" text-anchor="middle" class="tick-label">10s</text>
+<line x1="259.19" y1="116.0" x2="259.19" y2="120.0" class="axis-line minor"/>
+<line x1="275.85" y1="116.0" x2="275.85" y2="120.0" class="axis-line minor"/>
+<line x1="292.50" y1="116.0" x2="292.50" y2="120.0" class="axis-line minor"/>
+<line x1="309.15" y1="116.0" x2="309.15" y2="120.0" class="axis-line minor"/>
+<line x1="325.81" y1="116.0" x2="325.81" y2="120.0" class="axis-line minor"/>
+<line x1="342.46" y1="116.0" x2="342.46" y2="120.0" class="axis-line minor"/>
+<line x1="359.12" y1="116.0" x2="359.12" y2="120.0" class="axis-line minor"/>
+<line x1="375.77" y1="116.0" x2="375.77" y2="120.0" class="axis-line minor"/>
+<line x1="392.42" y1="116.0" x2="392.42" y2="120.0" class="axis-line minor"/>
+<line x1="409.08" y1="24" x2="409.08" y2="116.0" class="vgrid"/>
+<line x1="409.08" y1="116.0" x2="409.08" y2="123.0" class="axis-line"/>
+<text x="409.08" y="138.0" text-anchor="middle" class="tick-label">20s</text>
+<line x1="425.73" y1="116.0" x2="425.73" y2="120.0" class="axis-line minor"/>
+<line x1="442.38" y1="116.0" x2="442.38" y2="120.0" class="axis-line minor"/>
+<line x1="459.04" y1="116.0" x2="459.04" y2="120.0" class="axis-line minor"/>
+<line x1="475.69" y1="116.0" x2="475.69" y2="120.0" class="axis-line minor"/>
+<line x1="492.35" y1="116.0" x2="492.35" y2="120.0" class="axis-line minor"/>
+<line x1="509.00" y1="116.0" x2="509.00" y2="120.0" class="axis-line minor"/>
+<line x1="525.65" y1="116.0" x2="525.65" y2="120.0" class="axis-line minor"/>
+<line x1="542.31" y1="116.0" x2="542.31" y2="120.0" class="axis-line minor"/>
+<line x1="558.96" y1="116.0" x2="558.96" y2="120.0" class="axis-line minor"/>
+<line x1="575.62" y1="24" x2="575.62" y2="116.0" class="vgrid"/>
+<line x1="575.62" y1="116.0" x2="575.62" y2="123.0" class="axis-line"/>
+<text x="575.62" y="138.0" text-anchor="middle" class="tick-label">30s</text>
+<line x1="592.27" y1="116.0" x2="592.27" y2="120.0" class="axis-line minor"/>
+<line x1="608.92" y1="116.0" x2="608.92" y2="120.0" class="axis-line minor"/>
+<line x1="625.58" y1="116.0" x2="625.58" y2="120.0" class="axis-line minor"/>
+<line x1="642.23" y1="116.0" x2="642.23" y2="120.0" class="axis-line minor"/>
+<line x1="658.88" y1="116.0" x2="658.88" y2="120.0" class="axis-line minor"/>
+<line x1="675.54" y1="116.0" x2="675.54" y2="120.0" class="axis-line minor"/>
+<line x1="692.19" y1="116.0" x2="692.19" y2="120.0" class="axis-line minor"/>
+<line x1="708.85" y1="116.0" x2="708.85" y2="120.0" class="axis-line minor"/>
+<line x1="725.50" y1="116.0" x2="725.50" y2="120.0" class="axis-line minor"/>
+<line x1="742.15" y1="24" x2="742.15" y2="116.0" class="vgrid"/>
+<line x1="742.15" y1="116.0" x2="742.15" y2="123.0" class="axis-line"/>
+<text x="742.15" y="138.0" text-anchor="middle" class="tick-label">40s</text>
+<line x1="758.81" y1="116.0" x2="758.81" y2="120.0" class="axis-line minor"/>
+<line x1="775.46" y1="116.0" x2="775.46" y2="120.0" class="axis-line minor"/>
+<line x1="792.12" y1="116.0" x2="792.12" y2="120.0" class="axis-line minor"/>
+<line x1="808.77" y1="116.0" x2="808.77" y2="120.0" class="axis-line minor"/>
+<line x1="825.42" y1="116.0" x2="825.42" y2="120.0" class="axis-line minor"/>
+<line x1="842.08" y1="116.0" x2="842.08" y2="120.0" class="axis-line minor"/>
+<line x1="858.73" y1="116.0" x2="858.73" y2="120.0" class="axis-line minor"/>
+<line x1="875.38" y1="116.0" x2="875.38" y2="120.0" class="axis-line minor"/>
+<line x1="892.04" y1="116.0" x2="892.04" y2="120.0" class="axis-line minor"/>
+<line x1="908.69" y1="24" x2="908.69" y2="116.0" class="vgrid"/>
+<line x1="908.69" y1="116.0" x2="908.69" y2="123.0" class="axis-line"/>
+<text x="908.69" y="138.0" text-anchor="middle" class="tick-label">50s</text>
+<line x1="925.35" y1="116.0" x2="925.35" y2="120.0" class="axis-line minor"/>
+<line x1="942.00" y1="116.0" x2="942.00" y2="120.0" class="axis-line minor"/>
+<line x1="76" y1="116.0" x2="942" y2="116.0" class="axis-line"/>
+<text x="66" y="53.50" text-anchor="end" class="lane-label">有线</text>
+<rect x="76" y="36.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="36.0" width="1.83" height="26.0" class="h-unknown" data-tip="有线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.83" y="36.0" width="864.17" height="26.0" class="h-available" data-tip="有线链路 · 可用（双向确认）
+0.1–52.0s"/>
+<text x="66" y="89.50" text-anchor="end" class="lane-label">无线</text>
+<rect x="76" y="72.0" width="866" height="26.0" class="lane-bg"/>
+<rect x="76.00" y="72.0" width="1.83" height="26.0" class="h-unknown" data-tip="无线链路 · 确认中 / 未知
+0.0–0.1s"/>
+<rect x="77.83" y="72.0" width="864.17" height="26.0" class="h-available" data-tip="无线链路 · 可用（双向确认）
+0.1–52.0s"/>
+<path d="M 100.98 109 L 105 117 L 96 117 Z" class="job-mark" data-tip="大块作业 J1 到达 @ 1.5s，大小 2.5 MB"/>
+<path d="M 225.88 109 L 230 117 L 221 117 Z" class="job-mark" data-tip="大块作业 J2 到达 @ 9.0s，大小 8.0 MB"/>
+<path d="M 484.02 109 L 489 117 L 480 117 Z" class="job-mark" data-tip="大块作业 J3 到达 @ 24.5s，大小 8.0 MB"/>
+<path d="M 667.21 109 L 672 117 L 663 117 Z" class="job-mark" data-tip="大块作业 J4 到达 @ 35.5s，大小 5.0 MB"/>
+<g class="ev-marker" data-tip="按类别切换事件 @ 8.00s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 7
+最近一次双向探测 RTT：10.02ms"><line x1="209.23" y1="14" x2="209.23" y2="104" class="ev-hit"/><line x1="209.23" y1="22" x2="209.23" y2="100" class="ev-line mk-class"/><circle cx="209.23" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 16.00s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 12
+最近一次双向探测 RTT：38.039ms"><line x1="342.46" y1="14" x2="342.46" y2="104" class="ev-hit"/><line x1="342.46" y1="22" x2="342.46" y2="100" class="ev-line mk-class"/><circle cx="342.46" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 26.00s
+路径：有线 → 无线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 46
+最近一次双向探测 RTT：10.02ms"><line x1="509.00" y1="14" x2="509.00" y2="104" class="ev-hit"/><line x1="509.00" y1="22" x2="509.00" y2="100" class="ev-line mk-class"/><circle cx="509.00" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+<g class="ev-marker" data-tip="按类别切换事件 @ 34.00s
+路径：无线 → 有线
+原因：新控制报文按实时有效质量重选
+门控证据：目标链路状态=可用（双向确认）；准入阈值=连续 2 次双向成功，快照当前连击 1
+最近一次双向探测 RTT：38.039ms"><line x1="642.23" y1="14" x2="642.23" y2="104" class="ev-hit"/><line x1="642.23" y1="22" x2="642.23" y2="100" class="ev-line mk-class"/><circle cx="642.23" cy="20" r="4.6" class="ev-dot mk-class"/></g>
+</svg><details class='event-details'><summary>事件明细（4 条，含门控证据）</summary><div class="table-wrap"><table class="data-table event-table"><thead><tr><th>时刻</th><th>原因</th><th>路径变化</th><th>健康证据（当前连击/准入阈值/RTT）</th><th>门控</th></tr></thead><tbody><tr><td class='num'>8.00s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 7/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>16.00s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 12/阈值 2；RTT 38.039ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>26.00s</td><td>新控制报文按实时有效质量重选</td><td>有线 → 无线</td><td class='num'>连击 46/阈值 2；RTT 10.02ms</td><td><span class='gate-pill'>双向确认</span></td></tr><tr><td class='num'>34.00s</td><td>新控制报文按实时有效质量重选</td><td>无线 → 有线</td><td class='num'>连击 1/阈值 2；RTT 38.039ms</td><td><span class='gate-pill'>双向确认</span></td></tr></tbody></table></div></details></div>
+  </section>
+
+  <section>
+    <h2>需求核验（8 项内置检查）</h2>
+    <div class="card"><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>控制报文严格保序且全部按序交付</span></div><div class='check-detail'>plug_unplug/whole: order=True delivered=420/420；plug_unplug/class: order=True delivered=420/420；one_way_outage/whole: order=True delivered=460/460；one_way_outage/class: order=True delivered=460/460；quality_waves/whole: order=True delivered=440/440；quality_waves/class: order=True delivered=440/440</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>时限结束时最终丢包为零（ARQ +  drain 期恢复）</span></div><div class='check-detail'>plug_unplug/whole: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0；plug_unplug/class: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0；one_way_outage/whole: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0；one_way_outage/class: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0；quality_waves/whole: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0；quality_waves/class: 未确认控制=0, 重组未完成作业=0, 确认未完成作业=0</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>双向确认门控识破单向失联（单通链路绝不被选中）</span></div><div class='check-detail'>whole: 无线上行单断窗(10.8-23.2s)可用占比 0%(n=124)；有线下行单断窗(30.8-43.2s) 0%(n=124)；恢复后无线 100% / 前期有线 100%；class: 无线上行单断窗(10.8-23.2s)可用占比 0%(n=124)；有线下行单断窗(30.8-43.2s) 0%(n=124)；恢复后无线 100% / 前期有线 100%</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>来回插拔：拔出立即判定、重插重新双向确认</span></div><div class='check-detail'>物理事件 6 次；有线健康迁移 10 次；整链切换 7 次，全部附带双向确认证据</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>未送达控制报文保留路径（不可变绑定 + 完整路径链 + 失效迁移）</span></div><div class='check-detail'>class: csn=1 保留路径=有线（不可变），路径链 有线#1 → 有线#2 → 无线#3，迁移=True，ACK 等待=430.02ms =&gt; 符合；whole: csn=1 保留路径=有线（不可变），路径链 有线#1 → 有线#2 → 无线#3，迁移=True，ACK 等待=430.02ms =&gt; 符合；plug/class: 保留记录共 420 条，结构完整</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>大块传输跨链路拆分（分块条带化 + 重组 + 块确认）</span></div><div class='check-detail'>quality_waves/class: 块首分配 有线=1526 无线=1345；唯一交付经由 有线=1521 无线=1350；作业全完成=True；fast_plug_unplug/class: 首分配 {&#x27;wifi&#x27;: 14, &#x27;wired&#x27;: 35} 双链路拆分=True，零残留=True，保序=True；fast_quality_waves/class: 首分配 {&#x27;wifi&#x27;: 14, &#x27;wired&#x27;: 35} 双链路拆分=True，零残留=True，保序=True</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>确定性可复现（同场景/策略/种子结果逐字段一致）</span></div><div class='check-detail'>summary 一致=True；健康时间线一致=True；切换事件一致=True；丢包事件=517</div></div><div class='check-row'><div class='check-name'><span class='pill pill-ok'>PASS</span><span>快速测试矩阵全机制通过</span></div><div class='check-detail'>fast_plug_unplug/whole: PASS (loss=0, ctrl_p95=10.022ms)；fast_plug_unplug/class: PASS (loss=0, ctrl_p95=10.022ms)；fast_one_way_outage/whole: PASS (loss=0, ctrl_p95=1365.032ms)；fast_one_way_outage/class: PASS (loss=0, ctrl_p95=1345.034ms)；fast_quality_waves/whole: PASS (loss=3, ctrl_p95=36.753ms)；fast_quality_waves/class: PASS (loss=2, ctrl_p95=24.048ms)</div></div></div>
+  </section>
+
+  <section>
+    <h2>控制报文路径保留证据（选例）</h2>
+    <div class="card"><p class='muted small'>每条控制报文首次发送即绑定 retained_path 且永不覆盖；下表从 6 个规范运行中选取迁移 / 重传最典型的保留记录（全部记录见 detailed.json）。</p><div class='table-wrap'><table class='data-table'><tr><th>场景</th><th>策略</th><th class='num'>控制序号</th><th>不可变保留路径</th><th>实际路径链（每次发送）</th><th class='num'>尝试</th><th class='num'>ACK等待</th></tr><tbody><tr><td>来回插拔</td><td>整流切换</td><td class='num'>#205</td><td><b>无线</b></td><td class='small'>无线#1 → 无线#2</td><td class='num'>2</td><td class='num'>246.8 ms</td></tr><tr><td>来回插拔</td><td>整流切换</td><td class='num'>#351</td><td><b>无线</b></td><td class='small'>无线#1 → 无线#2</td><td class='num'>2</td><td class='num'>171.0 ms</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>#237</td><td><b>无线</b></td><td class='small'>无线#1 → 无线#2</td><td class='num'>2</td><td class='num'>167.0 ms</td></tr><tr><td>来回插拔</td><td>按类别切换</td><td class='num'>#356</td><td><b>无线</b></td><td class='small'>无线#1 → 无线#2</td><td class='num'>2</td><td class='num'>171.0 ms</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>#301</td><td><b>有线</b></td><td class='small'>有线#1 → 无线#2</td><td class='num'>2</td><td class='num'>160.0 ms</td></tr><tr><td>单向失联</td><td>整流切换</td><td class='num'>#84</td><td><b>有线</b></td><td class='small'>有线#1 → 有线#2</td><td class='num'>2</td><td class='num'>152.7 ms</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>#301</td><td><b>有线</b></td><td class='small'>有线#1 → 无线#2</td><td class='num'>2</td><td class='num'>160.0 ms</td></tr><tr><td>单向失联</td><td>按类别切换</td><td class='num'>#300</td><td><b>有线</b></td><td class='small'>有线#1 → 有线#2</td><td class='num'>2</td><td class='num'>260.0 ms</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>#99</td><td><b>有线</b></td><td class='small'>有线#1 → 有线#2</td><td class='num'>2</td><td class='num'>242.1 ms</td></tr><tr><td>质量波动</td><td>整流切换</td><td class='num'>#108</td><td><b>有线</b></td><td class='small'>有线#1 → 有线#2</td><td class='num'>2</td><td class='num'>293.7 ms</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>#49</td><td><b>有线</b></td><td class='small'>有线#1 → 有线#2</td><td class='num'>2</td><td class='num'>152.7 ms</td></tr><tr><td>质量波动</td><td>按类别切换</td><td class='num'>#115</td><td><b>无线</b></td><td class='small'>无线#1 → 无线#2</td><td class='num'>2</td><td class='num'>160.0 ms</td></tr></tbody></table></div></div>
+  </section>
+
+  <footer>
+    口径：丢包事件 = 链路丢包 + 队列尾丢的发送尝试次数；等待主口径为控制报文产生→累计确认、
+    大块到达→重组完成（p95 为最近秩百分位）。所有运行在 drain 期结束时控制全部确认、大块全部重组并收齐块确认。
+    完整数据见同目录 <code>comparison.json</code> / <code>comparison.csv</code> / <code>comparison.md</code>，
+    逐事件追踪见 <code>traces/</code>。复现：<code>python3 run_sim.py compare --seeds 8</code>；
+    核验：<code>python3 run_sim.py verify</code>；测试：<code>python3 -m unittest discover -s tests -v</code>。
+  </footer>
+</div>
+<div id="tooltip" role="tooltip"></div>
+<script>
+(function(){
+  var tip = document.getElementById('tooltip');
+  function tipTarget(el){
+    while(el && el !== document.body){
+      if(el.getAttribute && el.getAttribute('data-tip') !== null) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  document.addEventListener('mousemove', function(e){
+    var t = tipTarget(e.target);
+    if(!t){ tip.style.display = 'none'; return; }
+    tip.textContent = t.getAttribute('data-tip');
+    tip.style.display = 'block';
+    var x = e.clientX + 15, y = e.clientY + 15;
+    if(x + 340 > window.innerWidth) x = e.clientX - 355;
+    if(y + 160 > window.innerHeight) y = e.clientY - 150;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }, {passive:true});
+  document.addEventListener('mouseleave', function(){ tip.style.display='none'; });
+  document.addEventListener('focusin', function(e){
+    var t = tipTarget(e.target);
+    if(!t) return;
+    tip.textContent = t.getAttribute('data-tip');
+    tip.style.display = 'block';
+    var r = t.getBoundingClientRect ? t.getBoundingClientRect() : {left:0,top:0,bottom:0};
+    tip.style.left = Math.min(r.left + 10, window.innerWidth - 350) + 'px';
+    tip.style.top = (r.bottom + 8) + 'px';
+  });
+  document.addEventListener('focusout', function(){ tip.style.display='none'; });
+  var btn = document.getElementById('theme-toggle');
+  function currentTheme(){
+    var forced = document.documentElement.getAttribute('data-theme');
+    if(forced) return forced;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  if(btn){
+    function paint(){ btn.textContent = currentTheme() === 'dark' ? '☀️ 浅色模式' : '🌙 深色模式'; }
+    paint();
+    btn.addEventListener('click', function(){
+      var next = currentTheme() === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try{ localStorage.setItem('link_sim_theme', next); }catch(e){}
+      paint();
+    });
+    try{
+      var saved = localStorage.getItem('link_sim_theme');
+      if(saved) document.documentElement.setAttribute('data-theme', saved);
+    }catch(e){}
+    paint();
+  }
+})();
+</script>
+</body>
+</html>
